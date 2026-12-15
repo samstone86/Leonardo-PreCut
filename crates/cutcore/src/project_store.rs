@@ -667,6 +667,7 @@ mod tests {
             include_music: true,
             include_ducking: true,
             ducking_fallback_mode: DuckingFallbackMode::Segmented,
+            ..ExportOptions::default()
         };
         project.last_cut_plan = Some(CutPlan {
             created_at: now,

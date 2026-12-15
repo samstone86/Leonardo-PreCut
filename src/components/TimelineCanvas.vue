@@ -1112,6 +1112,36 @@ function drawMusicTrack(
       ctx.globalAlpha = 1;
     }
 
+    // Beat markers (subtle vertical hairlines + 3px top tick)
+    const beats = block.track.beatsSecs;
+    if (beats && beats.length > 0) {
+      const visibleBlockStart = Math.max(block.startSecs, visibleStart);
+      const visibleBlockEnd = Math.min(block.endSecs, visibleEnd);
+      ctx.save();
+      ctx.strokeStyle = theme.accent;
+      ctx.fillStyle = theme.accent;
+      ctx.lineWidth = 1;
+      for (const beat of beats) {
+        if (!Number.isFinite(beat)) {
+          continue;
+        }
+        const timelineBeatSecs = block.startSecs + (beat - block.sourceOffsetSecs);
+        if (timelineBeatSecs < visibleBlockStart || timelineBeatSecs > visibleBlockEnd) {
+          continue;
+        }
+        const bx = Math.round(timeToX(timelineBeatSecs)) + 0.5;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.moveTo(bx, blockY);
+        ctx.lineTo(bx, blockY + blockH);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.75;
+        ctx.fillRect(bx - 1, blockY, 2, 3);
+      }
+      ctx.restore();
+    }
+
     // Track title label
     const labelX = Math.max(x0 + 5, GUTTER_WIDTH + 5);
     const availableW = x0 + w - labelX - 5;
@@ -2051,6 +2081,8 @@ function onPointerMove(event: PointerEvent): void {
             clipsById: props.clipsById,
             playheadSecs: props.currentTimeSecs,
             excludeEntryIndex: dragState.entryIndex,
+            musicTracks: props.musicTracks,
+            musicRules: props.musicRules,
           },
           {
             thresholdSecs: 10 / pps,

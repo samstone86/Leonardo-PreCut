@@ -4,14 +4,14 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use quick_xml::Writer;
 
 use crate::error::{CutError, Result};
 use crate::models::{
-    Clip, ClipDecision, CutEntry, CutPlan, DuckingFallbackMode, ExportOptions, MusicRules,
-    MusicTrack, TimelineSettings,
+    Clip, ClipDecision, CutEntry, CutPlan, DuckingFallbackMode, ExportOptions, GpsCoords,
+    MusicRules, MusicTrack, Orientation, TimelineSettings,
 };
 use crate::planner::audio_mix::{
     compute_audio_mix_plan, AudioMixPlan, MusicPlacement, VolumeKeyframe,
@@ -34,6 +34,12 @@ const MAX_VOLUME_DB: f32 = 24.0;
 
 /// Boundary fade duration in frames applied between adjacent segmented music clips.
 const SEGMENT_BOUNDARY_FADE_FRAMES: i64 = 3;
+
+/// Time gap threshold in seconds (3 hours) that starts a new FCPXML chapter marker.
+const CHAPTER_TIME_GAP_SECS: i64 = 10_800;
+
+/// Geographic distance threshold in kilometers that starts a new FCPXML chapter marker.
+const CHAPTER_GPS_DISTANCE_KM: f64 = 2.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct FormatKey {
@@ -194,6 +200,8 @@ pub fn export_fcpxml(
         include_music: false,
         include_ducking: false,
         ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+        include_chapter_markers: false,
+        include_clip_status_markers: false,
     };
     export_fcpxml_v2(
         project_name,
@@ -469,6 +477,16 @@ pub fn export_fcpxml_v2(
         "NDF"
     };
     let one_frame_str = frame_duration(timeline.fps_num, timeline.fps_den).to_fcpxml_string();
+    let chapter_markers = if export_options.include_chapter_markers {
+        detect_chapter_markers(
+            &plan.entries,
+            &entry_offsets,
+            &clips_by_id,
+            &clips_by_path,
+        )
+    } else {
+        Vec::new()
+    };
     let ducking_active = export_options.include_ducking && music_rules.ducking_enabled;
     let has_music_or_markers = !mix_plan.music_placements.is_empty()
         || (ducking_active
@@ -610,7 +628,21 @@ pub fn export_fcpxml_v2(
             .gain_db
             .filter(|db| db.is_finite() && db.abs() >= 0.05);
         let attach_music = entry_idx == 0 && has_music_or_markers;
-        let has_children = use_detached_audio || volume_db.is_some() || attach_music;
+        let attach_chapters = entry_idx == 0 && !chapter_markers.is_empty();
+        let status_marker_label = if export_options.include_clip_status_markers {
+            let clip_opt = clips_by_id
+                .get(entry.clip_id.as_str())
+                .copied()
+                .or_else(|| clips_by_path.get(entry.source_path.as_path()).copied());
+            build_clip_status_marker_label(entry, clip_opt)
+        } else {
+            None
+        };
+        let has_children = use_detached_audio
+            || volume_db.is_some()
+            || attach_music
+            || attach_chapters
+            || status_marker_label.is_some();
 
         if has_children {
             write_event(&mut writer, Event::Start(clip_tag))?;
@@ -645,6 +677,18 @@ pub fn export_fcpxml_v2(
                     ducking_mode: export_options.ducking_fallback_mode,
                 };
                 write_music_and_markers(&mut writer, &music_ctx)?;
+            }
+
+            if attach_chapters {
+                for (chapter_offset, label) in &chapter_markers {
+                    let marker_start = clip_start.add(*chapter_offset)?;
+                    let ch_start_str = marker_start.to_fcpxml_string();
+                    write_marker(&mut writer, &ch_start_str, &one_frame_str, label)?;
+                }
+            }
+
+            if let Some(ref label) = status_marker_label {
+                write_marker(&mut writer, &start_str, &one_frame_str, label)?;
             }
 
             write_event(&mut writer, Event::End(BytesEnd::new("asset-clip")))?;
@@ -1351,20 +1395,124 @@ pub(super) fn clip_display_name(path: &Path) -> String {
     }
 }
 
+fn detect_chapter_markers(
+    entries: &[CutEntry],
+    entry_offsets: &[RationalTime],
+    clips_by_id: &HashMap<&str, &Clip>,
+    clips_by_path: &HashMap<&Path, &Clip>,
+) -> Vec<(RationalTime, String)> {
+    let mut markers: Vec<(RationalTime, String)> = Vec::new();
+    let mut chapter_num: usize = 0;
+    let mut last_creation_time: Option<DateTime<Utc>> = None;
+    let mut last_gps: Option<GpsCoords> = None;
+
+    for (idx, (entry, offset)) in entries.iter().zip(entry_offsets.iter()).enumerate() {
+        let clip_opt = clips_by_id
+            .get(entry.clip_id.as_str())
+            .copied()
+            .or_else(|| clips_by_path.get(entry.source_path.as_path()).copied());
+        let meta = clip_opt.and_then(|c| c.metadata.as_ref());
+        let creation_time = meta.and_then(|m| m.creation_time);
+        let gps = meta.and_then(|m| m.gps);
+
+        let starts_chapter = if idx == 0 {
+            true
+        } else {
+            let date_changed = match (last_creation_time, creation_time) {
+                (Some(prev), Some(curr)) => prev.date_naive() != curr.date_naive(),
+                _ => false,
+            };
+            let time_gap_exceeded = match (last_creation_time, creation_time) {
+                (Some(prev), Some(curr)) => {
+                    (curr - prev).num_seconds().abs() > CHAPTER_TIME_GAP_SECS
+                }
+                _ => false,
+            };
+            let gps_jumped = match (last_gps, gps) {
+                (Some(prev), Some(curr)) => haversine_km(prev, curr) > CHAPTER_GPS_DISTANCE_KM,
+                _ => false,
+            };
+            date_changed || time_gap_exceeded || gps_jumped
+        };
+
+        if starts_chapter {
+            chapter_num += 1;
+            let label = format_chapter_label(chapter_num, creation_time);
+            markers.push((*offset, label));
+        }
+
+        if creation_time.is_some() {
+            last_creation_time = creation_time;
+        }
+        if gps.is_some() {
+            last_gps = gps;
+        }
+    }
+
+    markers
+}
+
+fn format_chapter_label(chapter_num: usize, creation_time: Option<DateTime<Utc>>) -> String {
+    match creation_time {
+        Some(dt) => format!("Kapitel {chapter_num} ({})", dt.format("%Y-%m-%d")),
+        None => format!("Kapitel {chapter_num}"),
+    }
+}
+
+fn haversine_km(a: GpsCoords, b: GpsCoords) -> f64 {
+    if !a.latitude.is_finite()
+        || !a.longitude.is_finite()
+        || !b.latitude.is_finite()
+        || !b.longitude.is_finite()
+    {
+        return 0.0;
+    }
+    const EARTH_RADIUS_KM: f64 = 6_371.0;
+    let lat1 = a.latitude.to_radians();
+    let lat2 = b.latitude.to_radians();
+    let dlat = (b.latitude - a.latitude).to_radians();
+    let dlon = (b.longitude - a.longitude).to_radians();
+    let sin_dlat = (dlat / 2.0).sin();
+    let sin_dlon = (dlon / 2.0).sin();
+    let h = sin_dlat * sin_dlat + lat1.cos() * lat2.cos() * sin_dlon * sin_dlon;
+    2.0 * EARTH_RADIUS_KM * h.clamp(0.0, 1.0).sqrt().asin()
+}
+
+fn build_clip_status_marker_label(entry: &CutEntry, clip: Option<&Clip>) -> Option<String> {
+    let mut tags: Vec<&'static str> = Vec::new();
+    if clip.is_some_and(|c| c.decision == ClipDecision::Favorite) {
+        tags.push("Favorit");
+    }
+    if entry.speech_protected {
+        tags.push("Sprache");
+    }
+    if clip
+        .and_then(|c| c.metadata.as_ref())
+        .is_some_and(|m| m.orientation == Orientation::Portrait)
+    {
+        tags.push("Hochformat 9:16");
+    }
+    if tags.is_empty() {
+        None
+    } else {
+        Some(format!("Clip: {}", tags.join(" · ")))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::time::Instant;
 
-    use chrono::Utc;
+    use chrono::{TimeZone, Utc};
     use quick_xml::events::Event;
     use quick_xml::Reader;
 
     use crate::models::{
         AnalysisCacheKey, Clip, ClipAnalysis, ClipDecision, CutEntry, CutPlan, CutRules,
-        DuckingFallbackMode, ExportOptions, JlCutRules, MediaMetadata, MusicRules, MusicTrack,
-        Orientation, RationalTime, TimeWindowMetrics, TimelineSettings,
+        DuckingFallbackMode, ExportOptions, GpsCoords, JlCutRules, MediaMetadata, MusicRules,
+        MusicTrack, Orientation, RationalTime, TimeWindowMetrics, TimelineSettings,
     };
     use crate::planner::generate_cut_plan_from_parts;
 
@@ -1604,6 +1752,8 @@ mod tests {
             include_music: false,
             include_ducking: false,
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: false,
+            include_clip_status_markers: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1651,6 +1801,8 @@ mod tests {
             include_music: false,
             include_ducking: false,
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: false,
+            include_clip_status_markers: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1682,6 +1834,8 @@ mod tests {
             include_music: true,
             include_ducking: true,
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: false,
+            include_clip_status_markers: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1721,6 +1875,8 @@ mod tests {
             include_music: true,
             include_ducking: true,
             ducking_fallback_mode: DuckingFallbackMode::Segmented,
+            include_chapter_markers: false,
+            include_clip_status_markers: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1763,6 +1919,8 @@ mod tests {
             include_music: true,
             include_ducking: true,
             ducking_fallback_mode: DuckingFallbackMode::MarkersOnly,
+            include_chapter_markers: false,
+            include_clip_status_markers: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1815,6 +1973,8 @@ mod tests {
             include_music: true,
             include_ducking: true,
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: true,
+            include_clip_status_markers: false,
         };
 
         let started = Instant::now();
@@ -1839,5 +1999,141 @@ mod tests {
             elapsed.as_secs_f64() < 5.0,
             "300-clip plan + export took too long: {elapsed:?}"
         );
+    }
+
+    #[test]
+    fn export_v2_chapter_markers_on_day_and_gps_change() {
+        let timeline = test_timeline();
+        let (mut clips, plan) = make_three_clip_plan(&timeline);
+
+        let berlin = GpsCoords {
+            latitude: 52.5200,
+            longitude: 13.4050,
+            altitude: None,
+        };
+        let munich = GpsCoords {
+            latitude: 48.1351,
+            longitude: 11.5820,
+            altitude: None,
+        };
+
+        if let Some(meta) = clips[0].metadata.as_mut() {
+            meta.creation_time = Utc.with_ymd_and_hms(2025, 7, 10, 9, 0, 0).single();
+            meta.gps = Some(berlin);
+        }
+        if let Some(meta) = clips[1].metadata.as_mut() {
+            meta.creation_time = Utc.with_ymd_and_hms(2025, 7, 10, 10, 0, 0).single();
+            meta.gps = Some(munich);
+        }
+        if let Some(meta) = clips[2].metadata.as_mut() {
+            meta.creation_time = Utc.with_ymd_and_hms(2025, 7, 11, 9, 30, 0).single();
+            meta.gps = Some(munich);
+        }
+
+        let options_on = ExportOptions {
+            include_jl_cuts: false,
+            include_music: false,
+            include_ducking: false,
+            ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: true,
+            include_clip_status_markers: false,
+        };
+        let xml_on = export_fcpxml_v2(
+            "Chapter Markers On",
+            &timeline,
+            &plan,
+            &clips,
+            &[],
+            &MusicRules::default(),
+            &options_on,
+        )
+        .expect("chapter marker export should succeed");
+
+        assert_well_formed_xml(&xml_on);
+        assert!(xml_on.contains("value=\"Kapitel 1 (2025-07-10)\""));
+        assert!(xml_on.contains("value=\"Kapitel 2 (2025-07-10)\""));
+        assert!(xml_on.contains("value=\"Kapitel 3 (2025-07-11)\""));
+        let marker_count = xml_on.matches("<marker ").count();
+        assert_eq!(marker_count, 3);
+
+        let options_off = ExportOptions {
+            include_chapter_markers: false,
+            ..options_on
+        };
+        let xml_off = export_fcpxml_v2(
+            "Chapter Markers Off",
+            &timeline,
+            &plan,
+            &clips,
+            &[],
+            &MusicRules::default(),
+            &options_off,
+        )
+        .expect("chapter marker disabled export should succeed");
+
+        assert_well_formed_xml(&xml_off);
+        assert!(!xml_off.contains("<marker "));
+        assert!(!xml_off.contains("Kapitel 1"));
+    }
+
+    #[test]
+    fn export_v2_clip_status_markers_optional() {
+        let timeline = test_timeline();
+        let (mut clips, plan) = make_three_clip_plan(&timeline);
+
+        clips[0].decision = ClipDecision::Favorite;
+        clips[1].decision = ClipDecision::Favorite;
+        if let Some(meta) = clips[2].metadata.as_mut() {
+            meta.width = 1080;
+            meta.height = 1920;
+            meta.orientation = Orientation::Portrait;
+        }
+
+        let options_on = ExportOptions {
+            include_jl_cuts: false,
+            include_music: false,
+            include_ducking: false,
+            ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: false,
+            include_clip_status_markers: true,
+        };
+        let xml_on = export_fcpxml_v2(
+            "Clip Status On",
+            &timeline,
+            &plan,
+            &clips,
+            &[],
+            &MusicRules::default(),
+            &options_on,
+        )
+        .expect("clip status marker export should succeed");
+
+        assert_well_formed_xml(&xml_on);
+        assert!(xml_on.contains("value=\"Clip: Favorit\""));
+        assert!(xml_on.contains("value=\"Clip: Favorit · Sprache\""));
+        assert!(xml_on.contains("value=\"Clip: Hochformat 9:16\""));
+        let marker_count = xml_on.matches("<marker ").count();
+        assert_eq!(marker_count, 3);
+
+        let options_off = ExportOptions {
+            include_clip_status_markers: false,
+            ..options_on
+        };
+        let xml_off = export_fcpxml_v2(
+            "Clip Status Off",
+            &timeline,
+            &plan,
+            &clips,
+            &[],
+            &MusicRules::default(),
+            &options_off,
+        )
+        .expect("clip status marker disabled export should succeed");
+
+        assert_well_formed_xml(&xml_off);
+        assert!(!xml_off.contains("<marker "));
+        assert!(!xml_off.contains("Favorit"));
+        assert!(!xml_off.contains("Sprache"));
+        assert!(!xml_off.contains("Hochformat 9:16"));
     }
 }

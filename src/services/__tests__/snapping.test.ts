@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  beatSnapSource,
   cutEdgeSnapSource,
   DEFAULT_SNAP_SOURCES,
   framesToRational,
@@ -12,7 +13,14 @@ import {
   type SnapContext,
   type SnapSource,
 } from '@/services/snapping';
-import type { Clip, CutEntry, CutPlan, TimeWindowMetrics } from '@/types/project';
+import type {
+  Clip,
+  CutEntry,
+  CutPlan,
+  MusicRules,
+  MusicTrack,
+  TimeWindowMetrics,
+} from '@/types/project';
 
 function makeWindow(
   startSecs: number,
@@ -298,6 +306,127 @@ describe('snapping service', () => {
     expect(recomputed.totalDuration).toEqual({
       num: 200 * 37 * 1001,
       den: 30000,
+    });
+  });
+
+  it('snaps trim/cut edges to music beats mapped sequentially with crossfade overlap', () => {
+    const plan = makePlan([makeEntry('clip-a', 0, 500, 0)]);
+    const musicTracks: MusicTrack[] = [
+      {
+        id: 'track-1',
+        sourcePath: '/music/t1.mp3',
+        durationSecs: 10,
+        gainDb: 0,
+        beatsSecs: [1.5, 3.0, 5.25],
+      },
+      {
+        id: 'track-2',
+        sourcePath: '/music/t2.mp3',
+        durationSecs: 4,
+        gainDb: 0,
+        beatsSecs: [1.0, 2.5],
+      },
+    ];
+    const musicRules: MusicRules = {
+      enabled: true,
+      fadeInSecs: 0,
+      fadeOutSecs: 0,
+      crossfadeSecs: 3.0, // clamped to min(10, 4) * 0.45 = 1.8s -> track-2 starts at 8.2s
+      duckingEnabled: false,
+      duckDb: -18,
+      duckLeadInSecs: 0.3,
+      duckHoldOutSecs: 0.5,
+      duckRampSecs: 0.3,
+      gapBridgeSecs: 1.5,
+      nonSpeechClipGainDb: -6,
+    };
+
+    const context: SnapContext = {
+      cutPlan: plan,
+      clipsById: {},
+      playheadSecs: 0,
+      musicTracks,
+      musicRules,
+    };
+
+    expect(beatSnapSource.getSnapPoints(context)).toEqual([1.5, 3.0, 5.25, 9.2, 10.7]);
+
+    const hitFirstTrack = snapTime(5.2, context, { thresholdSecs: 0.1 });
+    expect(hitFirstTrack).toEqual({
+      snappedTimeSecs: 5.25,
+      snapped: true,
+      sourceId: 'beat',
+      snapPointSecs: 5.25,
+    });
+
+    const hitSecondTrack = snapTime(9.24, context, { thresholdSecs: 0.1 });
+    expect(hitSecondTrack).toEqual({
+      snappedTimeSecs: 9.2,
+      snapped: true,
+      sourceId: 'beat',
+      snapPointSecs: 9.2,
+    });
+  });
+
+  it('bypasses beatSnapSource when disabled (Alt key) or musicRules.enabled is false', () => {
+    const plan = makePlan([makeEntry('clip-a', 0, 250, 0)]);
+    const musicTracks: MusicTrack[] = [
+      {
+        id: 'track-1',
+        sourcePath: '/music/t1.mp3',
+        durationSecs: 10,
+        gainDb: 0,
+        beatsSecs: [2.5, 5.0],
+      },
+    ];
+    const enabledRules: MusicRules = {
+      enabled: true,
+      fadeInSecs: 0,
+      fadeOutSecs: 0,
+      crossfadeSecs: 0,
+      duckingEnabled: false,
+      duckDb: -18,
+      duckLeadInSecs: 0.3,
+      duckHoldOutSecs: 0.5,
+      duckRampSecs: 0.3,
+      gapBridgeSecs: 1.5,
+      nonSpeechClipGainDb: -6,
+    };
+
+    const disabledByAlt = snapTime(
+      2.52,
+      {
+        cutPlan: plan,
+        clipsById: {},
+        playheadSecs: 0,
+        musicTracks,
+        musicRules: enabledRules,
+      },
+      { thresholdSecs: 0.1, disabled: true },
+    );
+    expect(disabledByAlt).toEqual({
+      snappedTimeSecs: 2.52,
+      snapped: false,
+      sourceId: null,
+      snapPointSecs: null,
+    });
+
+    const disabledByMusicRules = snapTime(
+      2.52,
+      {
+        cutPlan: plan,
+        clipsById: {},
+        playheadSecs: 0,
+        musicTracks,
+        musicRules: { ...enabledRules, enabled: false },
+      },
+      { thresholdSecs: 0.1 },
+    );
+    expect(disabledByMusicRules).toEqual({
+      snappedTimeSecs: 2.52,
+      snapped: false,
+      sourceId: null,
+      snapPointSecs: null,
     });
   });
 });

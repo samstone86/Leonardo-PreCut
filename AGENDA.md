@@ -18,3 +18,9 @@
 - [x] **M13 – Abwechslungsregeln & Thumbnail-Ähnlichkeit**: RGB-Histogramm + dHash aus den 5 gecachten Thumbnails, Kamera-/GPS-Clustering, Ruhe/Bewegung-Wechsel, Serien-Ausdünnung, Ortswechsel-Einstieg, 3 Presets.
 - [x] **M14 – J/L-Cuts, Musikspur & Automatisches Ducking**: Globale & per-Schnitt J/L-Cuts mit Sprachschutz, Anti-Klick-Fades, mehrere Musikdateien mit Crossfade, Ducking-Rampen & Lücken-Überbrückung.
 - [x] **M15 – Erweiterter FCPXML-Export, Fallbacks & Abnahme**: J/L-Lanes, Musikspur, Keyframes/Fades, Segment-Fallback + FCPXML-`<marker>`, Export-Optionen, `< 2 s`-Performance bei 300 Clips, CI & Doku.
+
+## Version 2.5
+- [x] **M16 – Ziel-Gesamtlänge (Cutdown), FCPXML-Marker & Lokaler Beat-Sync**: Hybrider Cutdown-Modus (proportionales Ausdünnen pro Tag/Ort, Schutz für Favoriten, gesperrte Clips & Sprache), FCPXML-Kapitel- & Clip-Status-Marker (Tages-/Ortswechsel, Favorit, Sprache, 9:16), lokale Onset-/Beat-Erkennung für Musiktracks inkl. Auto-Beat-Sync und Beat-Snapping in der Timeline.
+
+## Version 3 (Geplant)
+- [ ] **M17 – Lokales Whisper (whisper.cpp Sidecar, Transkript, Füllwörter/Pausen & SRT-Export)**: Lokale Spracherkennung über `whisper.cpp`-Sidecar, Wort-Zeitstempel & durchsuchbares Transkript, automatische Erkennung/Entfernung von Füllwörtern & langen Pausen sowie SRT-Untertitel-Export.

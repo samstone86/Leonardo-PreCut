@@ -210,6 +210,8 @@ export interface ExportOptions {
   includeMusic: boolean;
   includeDucking: boolean;
   duckingFallbackMode: DuckingFallbackMode;
+  includeChapterMarkers?: boolean;
+  includeClipStatusMarkers?: boolean;
 }
 
 export interface CutRules {
@@ -224,6 +226,9 @@ export interface CutRules {
   variety?: VarietyRules;
   jlCuts?: JlCutRules;
   music?: MusicRules;
+  targetDurationSecs?: number | null;
+  beatSyncEnabled?: boolean;
+  beatSyncMaxShiftSecs?: number;
 }
 
 export interface TimelineSettings {
@@ -378,6 +383,9 @@ export function createDefaultCutRules(): CutRules {
       gapBridgeSecs: 1.5,
       nonSpeechClipGainDb: -6.0,
     },
+    targetDurationSecs: null,
+    beatSyncEnabled: false,
+    beatSyncMaxShiftSecs: 0.5,
   };
 }
 
@@ -387,6 +395,8 @@ export function createDefaultExportOptions(): ExportOptions {
     includeMusic: true,
     includeDucking: true,
     duckingFallbackMode: 'keyframes',
+    includeChapterMarkers: true,
+    includeClipStatusMarkers: false,
   };
 }
 

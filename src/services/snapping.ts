@@ -1,5 +1,12 @@
 import { rationalToSecs } from '@/services/playbackEngine';
-import type { Clip, CutEntry, CutPlan, RationalTime } from '@/types/project';
+import type {
+  Clip,
+  CutEntry,
+  CutPlan,
+  MusicRules,
+  MusicTrack,
+  RationalTime,
+} from '@/types/project';
 
 const SPEECH_MERGE_EPSILON_SECS = 1e-6;
 
@@ -8,6 +15,8 @@ export interface SnapContext {
   clipsById: Record<string, Clip>;
   playheadSecs: number;
   excludeEntryIndex?: number;
+  musicTracks?: MusicTrack[];
+  musicRules?: MusicRules;
 }
 
 export interface SnapSource {
@@ -217,10 +226,67 @@ export const speechPauseSnapSource: SnapSource = {
   },
 };
 
+/**
+ * Snap source emitting timeline-mapped music beat timestamps from `context.musicTracks`,
+ * sequenced with crossfade overlap clamped to `min(prevDur, nextDur) * 0.45`.
+ */
+export const beatSnapSource: SnapSource = {
+  id: 'beat',
+  label: 'Musik-Beats',
+  getSnapPoints(context: SnapContext): number[] {
+    if (context.musicRules?.enabled === false) {
+      return [];
+    }
+    const tracks = context.musicTracks;
+    if (!tracks || tracks.length === 0) {
+      return [];
+    }
+
+    const validTracks = tracks.filter(
+      (track) => Number.isFinite(track.durationSecs) && track.durationSecs > 0,
+    );
+    if (validTracks.length === 0) {
+      return [];
+    }
+
+    const crossfadeSecs = Math.max(0, context.musicRules?.crossfadeSecs ?? 0);
+    const points: number[] = [];
+    let cursor = 0;
+
+    for (let i = 0; i < validTracks.length; i += 1) {
+      const track = validTracks[i];
+      if (!track) {
+        continue;
+      }
+      const dur = track.durationSecs;
+      const startSecs = cursor;
+
+      if (track.beatsSecs && track.beatsSecs.length > 0) {
+        for (const beat of track.beatsSecs) {
+          if (Number.isFinite(beat) && beat >= 0 && beat <= dur) {
+            points.push(startSecs + beat);
+          }
+        }
+      }
+
+      const nextTrack = validTracks[i + 1];
+      if (nextTrack) {
+        const overlap = Math.min(crossfadeSecs, Math.min(dur, nextTrack.durationSecs) * 0.45);
+        cursor = Math.max(startSecs, startSecs + dur - overlap);
+      } else {
+        cursor = startSecs + dur;
+      }
+    }
+
+    return points;
+  },
+};
+
 export const DEFAULT_SNAP_SOURCES: SnapSource[] = [
   cutEdgeSnapSource,
   playheadSnapSource,
   speechPauseSnapSource,
+  beatSnapSource,
 ];
 
 /**

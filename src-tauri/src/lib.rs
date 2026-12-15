@@ -20,11 +20,13 @@ use cutcore::models::{
     AnalysisCacheKey, CameraOffset, Clip, ClipDecision, CutPlan, CutRules, ExportOptions,
     ImportSource, MusicTrack, ProjectFile, SortOrder, TimelineSettings,
 };
-use cutcore::peaks::{get_or_compute_audio_peaks, AudioPeaks};
+use cutcore::peaks::{detect_beats_from_peaks, get_or_compute_audio_peaks, AudioPeaks};
 use cutcore::pipeline::{
     analyze_clips as run_analyze_clips, probe_and_thumbnail_clips, AnalysisProgress, ProbeProgress,
 };
-use cutcore::planner::{generate_cut_plan as build_cut_plan, recalculate_preserving_locked};
+use cutcore::planner::{
+    generate_cut_plan as build_cut_plan, recalculate_preserving_locked_with_music,
+};
 use cutcore::probe::probe_audio_duration;
 use cutcore::project_store;
 use cutcore::proxies::{generate_proxies_for_cut_plan, ProxyGenerationResult, ProxyProgress};
@@ -865,7 +867,7 @@ async fn get_clip_peaks(
         return Err("Es wurde keine gültige Clip- oder Musik-ID angegeben.".to_string());
     }
 
-    let (project_dir, source_path, preset_cache_key) = {
+    let (project_dir, source_path, preset_cache_key, is_music_track) = {
         let guard = state.project.lock().await;
         let Some(project) = guard.as_ref() else {
             return Err(NO_PROJECT_ERROR.to_string());
@@ -876,9 +878,15 @@ async fn get_clip_peaks(
                 project.project_dir.clone(),
                 clip.source_path.clone(),
                 Some(clip.cache_key()),
+                false,
             )
         } else if let Some(track) = project.music_tracks.iter().find(|t| t.id == trimmed_id) {
-            (project.project_dir.clone(), track.source_path.clone(), None)
+            (
+                project.project_dir.clone(),
+                track.source_path.clone(),
+                None,
+                true,
+            )
         } else {
             return Err(format!(
                 "Element mit der ID '{trimmed_id}' wurde im aktuellen Projekt nicht gefunden."
@@ -887,8 +895,9 @@ async fn get_clip_peaks(
     };
 
     let (ffmpeg_bin, _ffprobe_bin) = sidecar::resolve_ffmpeg_binaries(&app)?;
+    let peak_target_id = trimmed_id.clone();
 
-    tokio::task::spawn_blocking(move || -> Result<AudioPeaks, String> {
+    let peaks = tokio::task::spawn_blocking(move || -> Result<AudioPeaks, String> {
         let cache_key = match preset_cache_key {
             Some(key) => key,
             None => {
@@ -915,7 +924,7 @@ async fn get_clip_peaks(
         let cancel = AtomicBool::new(false);
         get_or_compute_audio_peaks(
             &project_dir,
-            &trimmed_id,
+            &peak_target_id,
             &source_path,
             &cache_key,
             &ffmpeg_bin,
@@ -924,18 +933,32 @@ async fn get_clip_peaks(
         .map_err(|err| {
             error!(
                 error = %err,
-                target_id = %trimmed_id,
+                target_id = %peak_target_id,
                 path = %source_path.display(),
                 "Failed to compute audio peaks"
             );
-            format!("Wellenform für '{trimmed_id}' konnte nicht berechnet werden: {err}")
+            format!("Wellenform für '{peak_target_id}' konnte nicht berechnet werden: {err}")
         })
     })
     .await
     .map_err(|err| {
         error!(error = %err, "Background get_clip_peaks task failed");
         format!("Wellenform-Berechnung wurde unerwartet unterbrochen: {err}")
-    })?
+    })??;
+
+    if is_music_track {
+        let mut guard = state.project.lock().await;
+        if let Some(project) = guard.as_mut() {
+            for track in &mut project.music_tracks {
+                if track.id == trimmed_id && track.beats_secs.is_empty() {
+                    track.beats_secs = detect_beats_from_peaks(&peaks);
+                    break;
+                }
+            }
+        }
+    }
+
+    Ok(peaks)
 }
 
 /// Imports one or more music audio files into the active project, probing their duration
@@ -1028,33 +1051,32 @@ async fn import_music_files(
                 modified_unix_secs,
             };
 
-            get_or_compute_audio_peaks(
+            let beats_secs = match get_or_compute_audio_peaks(
                 &project_dir,
                 &id,
                 &source_path,
                 &cache_key,
                 &ffmpeg_bin,
                 &cancel,
-            )
-            .map_err(|err| {
-                error!(
-                    error = %err,
-                    track_id = %id,
-                    path = %source_path.display(),
-                    "Failed to compute audio peaks for imported music"
-                );
-                format!(
-                    "Wellenform für Musikdatei '{}' konnte nicht berechnet werden: {err}",
-                    source_path.display()
-                )
-            })?;
+            ) {
+                Ok(peaks) => detect_beats_from_peaks(&peaks),
+                Err(err) => {
+                    warn!(
+                        error = %err,
+                        track_id = %id,
+                        path = %source_path.display(),
+                        "Failed to compute audio peaks for imported music"
+                    );
+                    Vec::new()
+                }
+            };
 
             tracks.push(MusicTrack {
                 id,
                 source_path,
                 duration_secs,
                 gain_db: 0.0,
-                beats_secs: Vec::new(),
+                beats_secs,
             });
         }
 
@@ -1403,12 +1425,13 @@ async fn recalculate_cut_plan(state: State<'_, AppState>) -> Result<ProjectFile,
         .filter(|plan| plan.entries.iter().any(|entry| entry.locked));
 
     let plan_result = if let Some(existing) = existing_with_locks {
-        recalculate_preserving_locked(
+        recalculate_preserving_locked_with_music(
             &project.clips,
             existing,
             &project.rules,
             &project.timeline,
             &project.camera_offsets,
+            &project.music_tracks,
         )
     } else {
         build_cut_plan(project)

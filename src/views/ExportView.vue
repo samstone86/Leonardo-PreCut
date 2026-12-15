@@ -26,11 +26,15 @@ watch(
   () => store.project?.exportOptions,
   (opts) => {
     const source = opts ?? createDefaultExportOptions();
+    const sourceChapterMarkers = source.includeChapterMarkers ?? true;
+    const sourceClipStatusMarkers = source.includeClipStatusMarkers ?? false;
     if (
       exportOptions.includeJlCuts === source.includeJlCuts &&
       exportOptions.includeMusic === source.includeMusic &&
       exportOptions.includeDucking === source.includeDucking &&
-      exportOptions.duckingFallbackMode === source.duckingFallbackMode
+      exportOptions.duckingFallbackMode === source.duckingFallbackMode &&
+      (exportOptions.includeChapterMarkers ?? true) === sourceChapterMarkers &&
+      (exportOptions.includeClipStatusMarkers ?? false) === sourceClipStatusMarkers
     ) {
       return;
     }
@@ -38,6 +42,8 @@ watch(
     exportOptions.includeMusic = source.includeMusic;
     exportOptions.includeDucking = source.includeDucking;
     exportOptions.duckingFallbackMode = source.duckingFallbackMode;
+    exportOptions.includeChapterMarkers = sourceChapterMarkers;
+    exportOptions.includeClipStatusMarkers = sourceClipStatusMarkers;
   },
   { immediate: true },
 );
@@ -196,7 +202,9 @@ function hasUnsyncedExportOptions(): boolean {
     saved.includeJlCuts !== exportOptions.includeJlCuts ||
     saved.includeMusic !== exportOptions.includeMusic ||
     saved.includeDucking !== exportOptions.includeDucking ||
-    saved.duckingFallbackMode !== exportOptions.duckingFallbackMode
+    saved.duckingFallbackMode !== exportOptions.duckingFallbackMode ||
+    (saved.includeChapterMarkers ?? true) !== (exportOptions.includeChapterMarkers ?? true) ||
+    (saved.includeClipStatusMarkers ?? false) !== (exportOptions.includeClipStatusMarkers ?? false)
   );
 }
 
@@ -209,6 +217,8 @@ async function handleExportOptionsChange(): Promise<void> {
     includeMusic: exportOptions.includeMusic,
     includeDucking: exportOptions.includeDucking,
     duckingFallbackMode: exportOptions.duckingFallbackMode,
+    includeChapterMarkers: exportOptions.includeChapterMarkers ?? true,
+    includeClipStatusMarkers: exportOptions.includeClipStatusMarkers ?? false,
   });
 }
 
@@ -231,6 +241,8 @@ async function handleExportFcpxml(): Promise<void> {
         includeMusic: exportOptions.includeMusic,
         includeDucking: exportOptions.includeDucking,
         duckingFallbackMode: exportOptions.duckingFallbackMode,
+        includeChapterMarkers: exportOptions.includeChapterMarkers ?? true,
+        includeClipStatusMarkers: exportOptions.includeClipStatusMarkers ?? false,
       });
       if (!saved) {
         return;
@@ -380,6 +392,32 @@ async function handleRevealExport(): Promise<void> {
                 type="checkbox"
                 class="toggle toggle-accent"
                 :disabled="!store.hasProject || store.isBusy || !exportOptions.includeMusic"
+                @change="handleExportOptionsChange"
+              />
+            </label>
+
+            <div class="divider my-0"></div>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+              <span class="text-sm font-medium">
+                Kapitel-Marker exportieren (Tages-/Ortswechsel)
+              </span>
+              <input
+                v-model="exportOptions.includeChapterMarkers"
+                type="checkbox"
+                class="toggle toggle-primary"
+                :disabled="!store.hasProject || store.isBusy"
+                @change="handleExportOptionsChange"
+              />
+            </label>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+              <span class="text-sm">Clip-Status-Marker exportieren (Favorit, Sprache, 9:16)</span>
+              <input
+                v-model="exportOptions.includeClipStatusMarkers"
+                type="checkbox"
+                class="toggle toggle-accent"
+                :disabled="!store.hasProject || store.isBusy"
                 @change="handleExportOptionsChange"
               />
             </label>

@@ -330,6 +330,87 @@ pub fn get_or_compute_audio_peaks(
     Ok(peaks)
 }
 
+/// Minimum onset flux threshold required to qualify as a beat candidate.
+const BEAT_MIN_FLUX_THRESHOLD: f64 = 0.06;
+
+/// Adaptive multiplier applied to the local mean onset flux.
+const BEAT_ADAPTIVE_MULTIPLIER: f64 = 1.45;
+
+/// Half-width in seconds of the sliding local mean window (`±0.5 s`).
+const BEAT_LOCAL_WINDOW_HALF_SECS: f64 = 0.5;
+
+/// Minimum spacing between consecutive detected beats in seconds.
+const BEAT_MIN_SPACING_SECS: f64 = 0.32;
+
+/// Pure-Rust onset/beat detector operating on a waveform [`AudioPeaks`] envelope.
+///
+/// Computes positive onset flux (`max(0, values[i] - values[i - 1])`), compares each
+/// strict local maximum against an adaptive threshold over a `±0.5 s` sliding mean window,
+/// enforces a minimum inter-beat spacing of `0.32 s`, and returns sorted beat timestamps
+/// in seconds rounded to 3 decimal places.
+pub fn detect_beats_from_peaks(peaks: &AudioPeaks) -> Vec<f64> {
+    let n = peaks.values.len();
+    if peaks.peaks_per_sec == 0 || n < 3 {
+        return Vec::new();
+    }
+
+    let mut flux = Vec::with_capacity(n);
+    flux.push(0.0_f64);
+    for pair in peaks.values.windows(2) {
+        let diff = f64::from(pair[1]) - f64::from(pair[0]);
+        let positive = if diff.is_finite() && diff > 0.0 {
+            diff
+        } else {
+            0.0
+        };
+        flux.push(positive);
+    }
+
+    let mut prefix = Vec::with_capacity(n + 1);
+    prefix.push(0.0_f64);
+    let mut running = 0.0_f64;
+    for &val in &flux {
+        running += val;
+        prefix.push(running);
+    }
+
+    let pps = f64::from(peaks.peaks_per_sec);
+    let half_window = ((pps * BEAT_LOCAL_WINDOW_HALF_SECS).round() as usize).max(1);
+
+    let mut beats = Vec::new();
+    let mut last_beat_secs: Option<f64> = None;
+
+    for i in 1..(n - 1) {
+        let current = flux[i];
+        if current < flux[i - 1] || current <= flux[i + 1] {
+            continue;
+        }
+
+        let win_start = i.saturating_sub(half_window);
+        let win_end = (i + half_window + 1).min(n);
+        let local_mean = (prefix[win_end] - prefix[win_start]) / (win_end - win_start) as f64;
+        let threshold = BEAT_MIN_FLUX_THRESHOLD.max(local_mean * BEAT_ADAPTIVE_MULTIPLIER);
+
+        if current <= threshold {
+            continue;
+        }
+
+        let time_secs = i as f64 / pps;
+        if let Some(prev_secs) = last_beat_secs {
+            let elapsed = time_secs - prev_secs;
+            if elapsed + 1e-9 < BEAT_MIN_SPACING_SECS {
+                continue;
+            }
+        }
+
+        last_beat_secs = Some(time_secs);
+        let rounded = (time_secs * 1_000.0).round() / 1_000.0;
+        beats.push(rounded);
+    }
+
+    beats
+}
+
 /// Streaming incremental peak accumulator handling arbitrary byte chunk boundaries.
 struct PeakAccumulator {
     bucket_size: usize,
@@ -599,5 +680,83 @@ mod tests {
         // Corrupt JSON must return None rather than panicking.
         fs::write(&cache_file, b"{corrupt json").expect("write corrupt cache");
         assert_eq!(load_cached_peaks(tmp.path(), "music-001", &key), None);
+    }
+
+    #[test]
+    fn detect_beats_returns_empty_for_silent_or_empty_peaks() {
+        let empty = AudioPeaks {
+            sample_rate_hz: PEAKS_SAMPLE_RATE_HZ,
+            peaks_per_sec: DEFAULT_PEAKS_PER_SEC,
+            duration_secs: 0.0,
+            values: Vec::new(),
+        };
+        assert!(detect_beats_from_peaks(&empty).is_empty());
+
+        let zero_pps = AudioPeaks {
+            sample_rate_hz: PEAKS_SAMPLE_RATE_HZ,
+            peaks_per_sec: 0,
+            duration_secs: 1.0,
+            values: vec![0.0, 0.9, 0.0],
+        };
+        assert!(detect_beats_from_peaks(&zero_pps).is_empty());
+
+        let silent = AudioPeaks {
+            sample_rate_hz: PEAKS_SAMPLE_RATE_HZ,
+            peaks_per_sec: DEFAULT_PEAKS_PER_SEC,
+            duration_secs: 5.0,
+            values: vec![0.0; 250],
+        };
+        assert!(detect_beats_from_peaks(&silent).is_empty());
+    }
+
+    #[test]
+    fn detect_beats_finds_synthetic_120_bpm_pulse_train() {
+        let pps = DEFAULT_PEAKS_PER_SEC;
+        let mut values = vec![0.05_f32; 200];
+        let expected_beats = [0.5_f64, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5];
+
+        for &beat_secs in &expected_beats {
+            let idx = (beat_secs * f64::from(pps)).round() as usize;
+            values[idx] = 0.9;
+            values[idx + 1] = 0.45;
+            values[idx + 2] = 0.2;
+        }
+
+        let peaks = AudioPeaks {
+            sample_rate_hz: PEAKS_SAMPLE_RATE_HZ,
+            peaks_per_sec: pps,
+            duration_secs: 4.0,
+            values,
+        };
+
+        let beats = detect_beats_from_peaks(&peaks);
+        assert_eq!(beats.len(), expected_beats.len());
+        for (&detected, &expected) in beats.iter().zip(expected_beats.iter()) {
+            let diff = (detected - expected).abs();
+            assert!(diff <= 0.04);
+        }
+    }
+
+    #[test]
+    fn detect_beats_respects_minimum_inter_beat_spacing() {
+        let pps = DEFAULT_PEAKS_PER_SEC;
+        let mut values = vec![0.02_f32; 150];
+        for idx in [25_usize, 32, 38, 50, 58, 75] {
+            values[idx] = 0.9;
+        }
+
+        let peaks = AudioPeaks {
+            sample_rate_hz: PEAKS_SAMPLE_RATE_HZ,
+            peaks_per_sec: pps,
+            duration_secs: 3.0,
+            values,
+        };
+
+        let beats = detect_beats_from_peaks(&peaks);
+        let expected = [0.5_f64, 1.0, 1.5];
+        assert_eq!(beats.as_slice(), expected.as_slice());
+        for pair in beats.windows(2) {
+            assert!(pair[1] - pair[0] >= BEAT_MIN_SPACING_SECS);
+        }
     }
 }

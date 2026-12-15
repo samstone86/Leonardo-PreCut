@@ -5,6 +5,7 @@
 //! timeline offset accumulation ([`RationalTime`]).
 
 pub mod audio_mix;
+pub mod cutdown;
 pub mod normalize;
 pub mod trim;
 pub mod variety;
@@ -17,14 +18,15 @@ use chrono::Utc;
 use crate::camera_sync::effective_clip_timestamp_millis;
 use crate::error::{CutError, Result};
 use crate::models::{
-    CameraOffset, Clip, ClipDecision, CutEntry, CutPlan, CutRules, ProjectFile, RationalTime,
-    SortOrder, TimeRange, TimelineSettings,
+    CameraOffset, Clip, ClipDecision, CutEntry, CutPlan, CutRules, MusicTrack, ProjectFile,
+    RationalTime, SortOrder, TimeRange, TimelineSettings,
 };
 
 pub use audio_mix::{
     apply_jl_cuts_and_fades, compute_audio_mix_plan, plan_music_sequence, AudioMixPlan, DuckMarker,
     MusicDuckSegment, MusicPlacement, VolumeKeyframe,
 };
+pub use cutdown::{apply_beat_sync_to_entries, apply_target_duration_cutdown};
 pub use normalize::compute_clip_gain_db;
 pub use trim::{best_window, effective_source_bounds, select_clip_trim, TrimSelection};
 pub use variety::{
@@ -44,15 +46,24 @@ const MIN_DURATION_EPSILON_SECS: f64 = 1e-6;
 
 /// Generates a deterministic, frame-accurate [`CutPlan`] for the given [`ProjectFile`].
 ///
-/// Delegates to [`generate_cut_plan_from_parts_with_offsets`] using the project's clips, rules,
-/// timeline settings, and per-camera clock offsets.
+/// Uses the project's clips, rules, timeline settings, per-camera clock offsets, and background
+/// music tracks (for optional beat-sync snapping).
 pub fn generate_cut_plan(project: &ProjectFile) -> Result<CutPlan> {
-    generate_cut_plan_from_parts_with_offsets(
+    let mut plan = generate_cut_plan_inner(
         &project.clips,
         &project.rules,
         &project.timeline,
         &project.camera_offsets,
-    )
+    )?;
+    finalize_plan_passes(
+        &mut plan,
+        &project.clips,
+        &project.rules,
+        &project.timeline,
+        &project.camera_offsets,
+        &project.music_tracks,
+    );
+    Ok(plan)
 }
 
 /// Generates a deterministic, frame-accurate [`CutPlan`] from raw clip, rule, and timeline slices
@@ -88,8 +99,39 @@ pub fn generate_cut_plan_from_parts_with_offsets(
     camera_offsets: &[CameraOffset],
 ) -> Result<CutPlan> {
     let mut plan = generate_cut_plan_inner(clips, rules, timeline, camera_offsets)?;
-    apply_jl_cuts_and_fades(&mut plan.entries, clips, rules, timeline);
+    finalize_plan_passes(&mut plan, clips, rules, timeline, camera_offsets, &[]);
     Ok(plan)
+}
+
+/// Applies post-selection cutdown, optional beat-sync snapping, and J/L-cut/fade passes to a plan.
+fn finalize_plan_passes(
+    plan: &mut CutPlan,
+    clips: &[Clip],
+    rules: &CutRules,
+    timeline: &TimelineSettings,
+    camera_offsets: &[CameraOffset],
+    music_tracks: &[MusicTrack],
+) {
+    plan.total_duration = apply_target_duration_cutdown(
+        &mut plan.entries,
+        &mut plan.excluded_clip_ids,
+        &mut plan.skipped_clip_reasons,
+        clips,
+        rules,
+        timeline,
+        camera_offsets,
+    );
+    if rules.beat_sync_enabled {
+        plan.total_duration = apply_beat_sync_to_entries(
+            &mut plan.entries,
+            clips,
+            music_tracks,
+            &rules.music,
+            rules.beat_sync_max_shift_secs,
+            timeline,
+        );
+    }
+    apply_jl_cuts_and_fades(&mut plan.entries, clips, rules, timeline);
 }
 
 /// Core cut-plan builder shared by fresh planning and lock-preserving recalculation
@@ -239,6 +281,26 @@ pub fn recalculate_preserving_locked(
     timeline: &TimelineSettings,
     camera_offsets: &[CameraOffset],
 ) -> Result<CutPlan> {
+    recalculate_preserving_locked_with_music(
+        clips,
+        existing_plan,
+        rules,
+        timeline,
+        camera_offsets,
+        &[],
+    )
+}
+
+/// Recalculates a [`CutPlan`] preserving all user-locked entries while also supporting
+/// target-duration cutdown and optional beat-sync snapping against `music_tracks`.
+pub fn recalculate_preserving_locked_with_music(
+    clips: &[Clip],
+    existing_plan: &CutPlan,
+    rules: &CutRules,
+    timeline: &TimelineSettings,
+    camera_offsets: &[CameraOffset],
+    music_tracks: &[MusicTrack],
+) -> Result<CutPlan> {
     if timeline.fps_num == 0 || timeline.fps_den == 0 {
         return Err(CutError::InvalidTime(format!(
             "Invalid timeline frame rate {}/{}: numerator and denominator must be positive",
@@ -291,15 +353,13 @@ pub fn recalculate_preserving_locked(
         entries.push(entry);
     }
 
-    apply_jl_cuts_and_fades(&mut entries, clips, rules, timeline);
-
     let included_clip_ids: HashSet<&str> = entries.iter().map(|e| e.clip_id.as_str()).collect();
     let mut excluded_clip_ids = unlocked_plan.excluded_clip_ids;
     excluded_clip_ids.retain(|id| !included_clip_ids.contains(id.as_str()));
     let mut skipped_clip_reasons = unlocked_plan.skipped_clip_reasons;
     skipped_clip_reasons.retain(|id, _| !included_clip_ids.contains(id.as_str()));
 
-    Ok(CutPlan {
+    let mut plan = CutPlan {
         created_at: Utc::now(),
         seed: rules.seed,
         timeline: timeline.clone(),
@@ -307,7 +367,16 @@ pub fn recalculate_preserving_locked(
         entries,
         excluded_clip_ids,
         skipped_clip_reasons,
-    })
+    };
+    finalize_plan_passes(
+        &mut plan,
+        clips,
+        rules,
+        timeline,
+        camera_offsets,
+        music_tracks,
+    );
+    Ok(plan)
 }
 
 /// Converts a finite seconds value to an exact floating-point frame count at `fps_num / fps_den`,

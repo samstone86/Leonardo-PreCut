@@ -247,6 +247,14 @@ pub enum DuckingFallbackMode {
     MarkersOnly,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_beat_sync_max_shift_secs() -> f64 {
+    0.5
+}
+
 /// User-selectable V2 FCPXML export options and Resolve compatibility fallbacks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -259,6 +267,12 @@ pub struct ExportOptions {
     pub include_ducking: bool,
     /// Ducking representation used for Resolve compatibility.
     pub ducking_fallback_mode: DuckingFallbackMode,
+    /// Include automatic day/location chapter markers in exported FCPXML (V2.5).
+    #[serde(default = "default_true")]
+    pub include_chapter_markers: bool,
+    /// Include per-clip status markers in exported FCPXML (V2.5).
+    #[serde(default)]
+    pub include_clip_status_markers: bool,
 }
 
 impl Default for ExportOptions {
@@ -268,6 +282,8 @@ impl Default for ExportOptions {
             include_music: true,
             include_ducking: true,
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
+            include_chapter_markers: true,
+            include_clip_status_markers: false,
         }
     }
 }
@@ -681,6 +697,15 @@ pub struct CutRules {
     /// Background music and automatic ducking rules (V2).
     #[serde(default)]
     pub music: MusicRules,
+    /// Optional target total timeline duration in seconds (V2.5).
+    #[serde(default)]
+    pub target_duration_secs: Option<f64>,
+    /// Enable snapping clip cuts to detected background music beats (V2.5).
+    #[serde(default)]
+    pub beat_sync_enabled: bool,
+    /// Maximum allowed cut shift in seconds when snapping to a beat (V2.5).
+    #[serde(default = "default_beat_sync_max_shift_secs")]
+    pub beat_sync_max_shift_secs: f64,
 }
 
 impl Default for CutRules {
@@ -697,6 +722,9 @@ impl Default for CutRules {
             variety: VarietyRules::default(),
             jl_cuts: JlCutRules::default(),
             music: MusicRules::default(),
+            target_duration_secs: None,
+            beat_sync_enabled: false,
+            beat_sync_max_shift_secs: default_beat_sync_max_shift_secs(),
         }
     }
 }

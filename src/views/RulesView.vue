@@ -30,12 +30,22 @@ const VARIETY_PRESET_OPTIONS: ReadonlyArray<{ id: VarietyPreset; label: string }
   { id: 'dynamic', label: 'Abwechslungsreich' },
 ];
 
+const TARGET_DURATION_PRESETS: ReadonlyArray<{ mins: number; label: string }> = [
+  { mins: 3, label: '3 Min.' },
+  { mins: 5, label: '5 Min.' },
+  { mins: 15, label: '15 Min.' },
+  { mins: 30, label: '30 Min.' },
+];
+
 const store = useProjectStore();
 
 type RulesFormState = CutRules & {
   variety: VarietyRules;
   jlCuts: JlCutRules;
   music: MusicRules;
+  targetDurationSecs: number | null;
+  beatSyncEnabled: boolean;
+  beatSyncMaxShiftSecs: number;
 };
 
 const DEFAULT_CUT_RULES = createDefaultCutRules();
@@ -66,6 +76,9 @@ function createInitialRulesForm(): RulesFormState {
     variety: { ...(defaults.variety ?? VARIETY_PRESET_DEFAULTS.balanced) },
     jlCuts: { ...(defaults.jlCuts ?? DEFAULT_JL_CUTS) },
     music: { ...(defaults.music ?? DEFAULT_MUSIC_RULES) },
+    targetDurationSecs: defaults.targetDurationSecs ?? null,
+    beatSyncEnabled: defaults.beatSyncEnabled ?? false,
+    beatSyncMaxShiftSecs: defaults.beatSyncMaxShiftSecs ?? 0.5,
   };
 }
 
@@ -73,6 +86,8 @@ const rulesForm = reactive<RulesFormState>(createInitialRulesForm());
 const timelineForm = reactive<TimelineSettings>(createDefaultTimelineSettings());
 const unlimitedMaxLength = ref(false);
 const maxLengthInput = ref(15);
+const targetDurationEnabled = ref(false);
+const targetDurationMinsInput = ref(15);
 const isCustomResolution = ref(false);
 
 function syncFromStore(): void {
@@ -90,6 +105,19 @@ function syncFromStore(): void {
   rulesForm.variety = { ...(srcRules.variety ?? VARIETY_PRESET_DEFAULTS.balanced) };
   rulesForm.jlCuts = { ...(srcRules.jlCuts ?? DEFAULT_JL_CUTS) };
   rulesForm.music = { ...(srcRules.music ?? DEFAULT_MUSIC_RULES) };
+
+  const srcTargetDurationSecs = srcRules.targetDurationSecs ?? null;
+  rulesForm.targetDurationSecs = srcTargetDurationSecs;
+  targetDurationEnabled.value =
+    srcTargetDurationSecs !== null &&
+    Number.isFinite(srcTargetDurationSecs) &&
+    srcTargetDurationSecs > 0;
+  targetDurationMinsInput.value =
+    targetDurationEnabled.value && srcTargetDurationSecs !== null
+      ? Math.round((srcTargetDurationSecs / 60) * 100) / 100
+      : 15;
+  rulesForm.beatSyncEnabled = srcRules.beatSyncEnabled ?? false;
+  rulesForm.beatSyncMaxShiftSecs = srcRules.beatSyncMaxShiftSecs ?? 0.5;
 
   unlimitedMaxLength.value = srcRules.maxClipDurationSecs === null;
   maxLengthInput.value = srcRules.maxClipDurationSecs ?? 15;
@@ -170,6 +198,14 @@ const hasLengthValidationError = computed(() => {
   return !Number.isFinite(max) || max <= 0 || max < min;
 });
 
+const hasTargetDurationValidationError = computed(() => {
+  if (!targetDurationEnabled.value) {
+    return false;
+  }
+  const mins = Number(targetDurationMinsInput.value);
+  return !Number.isFinite(mins) || mins < 0.5 || mins > 240;
+});
+
 function applyVarietyPreset(preset: VarietyPreset): void {
   const next = VARIETY_PRESET_DEFAULTS[preset];
   rulesForm.variety.preset = next.preset;
@@ -190,13 +226,20 @@ const hasUnsavedChanges = computed(() => {
   const srcVariety = srcRules.variety ?? VARIETY_PRESET_DEFAULTS.balanced;
   const srcJlCuts = srcRules.jlCuts ?? DEFAULT_JL_CUTS;
   const srcMusic = srcRules.music ?? DEFAULT_MUSIC_RULES;
+  const srcTargetDurationSecs = srcRules.targetDurationSecs ?? null;
+  const srcBeatSyncEnabled = srcRules.beatSyncEnabled ?? false;
+  const srcBeatSyncMaxShiftSecs = srcRules.beatSyncMaxShiftSecs ?? 0.5;
   const srcTimeline = project.timeline;
   const effectiveMaxLength = unlimitedMaxLength.value ? null : Number(maxLengthInput.value);
+  const effectiveTargetDurationSecs = targetDurationEnabled.value
+    ? Math.round(Number(targetDurationMinsInput.value) * 60 * 100) / 100
+    : null;
 
   return (
     rulesForm.trimMode !== srcRules.trimMode ||
     Number(rulesForm.minClipDurationSecs) !== srcRules.minClipDurationSecs ||
     effectiveMaxLength !== srcRules.maxClipDurationSecs ||
+    effectiveTargetDurationSecs !== srcTargetDurationSecs ||
     Number(rulesForm.minQualityScore) !== srcRules.minQualityScore ||
     rulesForm.sortOrder !== srcRules.sortOrder ||
     Number(rulesForm.seed) !== srcRules.seed ||
@@ -231,6 +274,8 @@ const hasUnsavedChanges = computed(() => {
     Number(rulesForm.music.duckRampSecs) !== srcMusic.duckRampSecs ||
     Number(rulesForm.music.gapBridgeSecs) !== srcMusic.gapBridgeSecs ||
     Number(rulesForm.music.nonSpeechClipGainDb) !== srcMusic.nonSpeechClipGainDb ||
+    rulesForm.beatSyncEnabled !== srcBeatSyncEnabled ||
+    Number(rulesForm.beatSyncMaxShiftSecs) !== srcBeatSyncMaxShiftSecs ||
     Number(timelineForm.fpsNum) !== srcTimeline.fpsNum ||
     Number(timelineForm.fpsDen) !== srcTimeline.fpsDen ||
     Number(timelineForm.width) !== srcTimeline.width ||
@@ -245,6 +290,7 @@ const isRulesStepReady = computed(
     store.hasCutPlan &&
     !hasUnsavedChanges.value &&
     !hasLengthValidationError.value &&
+    !hasTargetDurationValidationError.value &&
     !hasResolutionValidationError.value &&
     !store.isBusy,
 );
@@ -296,6 +342,11 @@ async function saveSettings(): Promise<boolean> {
       gapBridgeSecs: Number(rulesForm.music.gapBridgeSecs),
       nonSpeechClipGainDb: Number(rulesForm.music.nonSpeechClipGainDb),
     },
+    targetDurationSecs: targetDurationEnabled.value
+      ? Math.round(Number(targetDurationMinsInput.value) * 60 * 100) / 100
+      : null,
+    beatSyncEnabled: rulesForm.beatSyncEnabled,
+    beatSyncMaxShiftSecs: Number(rulesForm.beatSyncMaxShiftSecs),
   };
 
   const timelinePayload: TimelineSettings = {
@@ -315,7 +366,11 @@ async function saveSettings(): Promise<boolean> {
 }
 
 async function handleSave(): Promise<void> {
-  if (hasLengthValidationError.value || hasResolutionValidationError.value) {
+  if (
+    hasLengthValidationError.value ||
+    hasTargetDurationValidationError.value ||
+    hasResolutionValidationError.value
+  ) {
     return;
   }
   store.clearStatus();
@@ -326,7 +381,11 @@ async function handleSave(): Promise<void> {
 }
 
 async function handleGenerateCutPlan(): Promise<void> {
-  if (hasLengthValidationError.value || hasResolutionValidationError.value) {
+  if (
+    hasLengthValidationError.value ||
+    hasTargetDurationValidationError.value ||
+    hasResolutionValidationError.value
+  ) {
     return;
   }
   store.clearStatus();
@@ -439,6 +498,79 @@ async function handleGenerateCutPlan(): Promise<void> {
               </select>
             </fieldset>
           </div>
+
+          <div class="divider my-0"></div>
+
+          <fieldset class="fieldset min-w-0 space-y-3">
+            <legend class="fieldset-legend">Ziel-Gesamtlänge (Cutdown-Modus)</legend>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+              <span class="text-sm">Ziel-Gesamtlänge aktivieren (Cutdown)</span>
+              <input
+                v-model="targetDurationEnabled"
+                type="checkbox"
+                class="toggle toggle-primary"
+                :disabled="store.isBusy"
+              />
+            </label>
+
+            <div
+              class="space-y-3"
+              :class="{ 'opacity-55 transition-opacity': !targetDurationEnabled }"
+            >
+              <div class="flex flex-wrap items-end justify-between gap-3">
+                <div class="join" role="group" aria-label="Ziel-Dauer Presets">
+                  <button
+                    v-for="preset in TARGET_DURATION_PRESETS"
+                    :key="preset.mins"
+                    type="button"
+                    class="btn btn-sm join-item"
+                    :class="
+                      targetDurationEnabled && Number(targetDurationMinsInput) === preset.mins
+                        ? 'btn-primary'
+                        : 'btn-ghost border border-base-300'
+                    "
+                    :aria-pressed="
+                      targetDurationEnabled && Number(targetDurationMinsInput) === preset.mins
+                    "
+                    :disabled="store.isBusy || !targetDurationEnabled"
+                    @click="targetDurationMinsInput = preset.mins"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+
+                <fieldset class="fieldset min-w-0 flex-1 sm:max-w-44">
+                  <legend class="fieldset-legend">Ziel-Dauer (Min.)</legend>
+                  <input
+                    v-model.number="targetDurationMinsInput"
+                    type="number"
+                    min="0.5"
+                    max="240"
+                    step="0.5"
+                    class="input w-full"
+                    :disabled="store.isBusy || !targetDurationEnabled"
+                  />
+                </fieldset>
+              </div>
+
+              <div
+                v-if="hasTargetDurationValidationError"
+                role="alert"
+                class="alert alert-warning alert-soft"
+              >
+                <span>
+                  Bitte geben Sie eine gültige Ziel-Dauer zwischen 0,5 und 240 Minuten ein.
+                </span>
+              </div>
+
+              <p class="text-xs leading-relaxed text-base-content/70">
+                Dünnt den Schnittplan hybrid und proportional pro Tag/Ort auf die gewünschte
+                Ziel-Dauer aus. Favoriten und gesperrte Clips bleiben geschützt; erkannte Sprache
+                wird niemals abgeschnitten.
+              </p>
+            </div>
+          </fieldset>
         </div>
       </section>
 
@@ -964,6 +1096,46 @@ async function handleGenerateCutPlan(): Promise<void> {
               </div>
             </details>
           </div>
+
+          <div class="divider my-0"></div>
+
+          <div :class="{ 'opacity-55 transition-opacity': !rulesForm.music.enabled }">
+            <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+              <span class="text-sm">Schnitte automatisch auf Musik-Beats ausrichten</span>
+              <input
+                v-model="rulesForm.beatSyncEnabled"
+                type="checkbox"
+                class="toggle toggle-accent"
+                :disabled="store.isBusy || !rulesForm.music.enabled"
+              />
+            </label>
+          </div>
+
+          <div
+            :class="{
+              'opacity-55 transition-opacity':
+                !rulesForm.music.enabled || !rulesForm.beatSyncEnabled,
+            }"
+          >
+            <fieldset class="fieldset min-w-0 sm:max-w-xs">
+              <legend class="fieldset-legend">Max. Beat-Versatz (Sek.)</legend>
+              <input
+                v-model.number="rulesForm.beatSyncMaxShiftSecs"
+                type="number"
+                min="0.05"
+                max="1.5"
+                step="0.05"
+                class="input w-full"
+                :disabled="store.isBusy || !rulesForm.music.enabled || !rulesForm.beatSyncEnabled"
+              />
+              <p class="text-xs leading-relaxed text-base-content/70">
+                Richtet Schnittgrenzen innerhalb von ±{{
+                  Number(rulesForm.beatSyncMaxShiftSecs).toFixed(2).replace('.', ',')
+                }}
+                s am nächstgelegenen Musik-Beat aus, ohne erkannte Sprache abzuschneiden.
+              </p>
+            </fieldset>
+          </div>
         </fieldset>
       </div>
     </section>
@@ -1114,6 +1286,7 @@ async function handleGenerateCutPlan(): Promise<void> {
             !store.hasProject ||
             store.isBusy ||
             hasLengthValidationError ||
+            hasTargetDurationValidationError ||
             hasResolutionValidationError
           "
           @click="handleGenerateCutPlan"
@@ -1128,6 +1301,7 @@ async function handleGenerateCutPlan(): Promise<void> {
             !store.hasProject ||
             store.isBusy ||
             hasLengthValidationError ||
+            hasTargetDurationValidationError ||
             hasResolutionValidationError
           "
         >

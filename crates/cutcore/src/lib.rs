@@ -28,7 +28,7 @@ pub use models::{
     ProjectFile, RationalTime, RejectionReason, SortOrder, TimeRange, TimeWindowMetrics,
     TimelineSettings, TrimMode, VisualSignature, CURRENT_SCHEMA_VERSION,
 };
-pub use peaks::AudioPeaks;
+pub use peaks::{detect_beats_from_peaks, AudioPeaks};
 pub use pipeline::{AnalysisProgress, ProbeProgress};
 pub use planner::{
     apply_jl_cuts_and_fades, compute_audio_mix_plan, plan_music_sequence, AudioMixPlan, DuckMarker,
