@@ -478,12 +478,7 @@ pub fn export_fcpxml_v2(
     };
     let one_frame_str = frame_duration(timeline.fps_num, timeline.fps_den).to_fcpxml_string();
     let chapter_markers = if export_options.include_chapter_markers {
-        detect_chapter_markers(
-            &plan.entries,
-            &entry_offsets,
-            &clips_by_id,
-            &clips_by_path,
-        )
+        detect_chapter_markers(&plan.entries, &entry_offsets, &clips_by_id, &clips_by_path)
     } else {
         Vec::new()
     };

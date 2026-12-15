@@ -793,14 +793,8 @@ mod tests {
             beats_secs: vec![2.0, 4.32, 6.0, 8.0],
         }];
 
-        let total = apply_beat_sync_to_entries(
-            &mut entries,
-            &clips,
-            &tracks,
-            &music_rules,
-            0.5,
-            &timeline,
-        );
+        let total =
+            apply_beat_sync_to_entries(&mut entries, &clips, &tracks, &music_rules, 0.5, &timeline);
 
         let dur0 = entries[0].duration.to_seconds();
         let off1 = entries[1].timeline_offset.to_seconds();
@@ -836,14 +830,8 @@ mod tests {
             beats_secs: vec![3.8, 7.72],
         }];
 
-        let total = apply_beat_sync_to_entries(
-            &mut entries,
-            &clips,
-            &tracks,
-            &music_rules,
-            0.5,
-            &timeline,
-        );
+        let total =
+            apply_beat_sync_to_entries(&mut entries, &clips, &tracks, &music_rules, 0.5, &timeline);
 
         assert!((entries[0].duration.to_seconds() - 4.0).abs() < 1e-6);
         assert!((entries[1].duration.to_seconds() - 4.0).abs() < 1e-6);
@@ -888,14 +876,8 @@ mod tests {
             },
         ];
 
-        let total = apply_beat_sync_to_entries(
-            &mut entries,
-            &clips,
-            &tracks,
-            &music_rules,
-            0.5,
-            &timeline,
-        );
+        let total =
+            apply_beat_sync_to_entries(&mut entries, &clips, &tracks, &music_rules, 0.5, &timeline);
 
         // First cut snaps from 6.0s -> 5.8s; second cut starts at 5.8s + 6.0s = 11.8s,
         // which snaps to track 2's mapped beat at 12.2s (duration 6.4s).
