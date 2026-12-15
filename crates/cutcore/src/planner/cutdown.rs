@@ -270,9 +270,9 @@ fn select_stage1_drop_index(
         .values()
         .any(|s| s.total_count > 1 && s.lowest_quality_entry.is_some());
 
-    let mut chosen: Option<(Option<i64>, f64, usize)> = None;
+    let mut chosen: Option<(Option<i64>, f64, f32, usize)> = None;
     for (key, stats) in &clusters {
-        let Some((entry_idx, _, _)) = stats.lowest_quality_entry else {
+        let Some((entry_idx, entry_score, _)) = stats.lowest_quality_entry else {
             continue;
         };
         if has_multi_clip_removable && stats.total_count <= 1 {
@@ -281,20 +281,24 @@ fn select_stage1_drop_index(
 
         let better = match chosen {
             None => true,
-            Some((best_key, best_dur, _)) => {
+            Some((best_key, best_dur, best_score, _)) => {
                 match stats.removable_duration_secs.total_cmp(&best_dur) {
                     Ordering::Greater => true,
-                    Ordering::Equal => *key < best_key,
+                    Ordering::Equal => match entry_score.total_cmp(&best_score) {
+                        Ordering::Less => true,
+                        Ordering::Equal => *key < best_key,
+                        Ordering::Greater => false,
+                    },
                     Ordering::Less => false,
                 }
             }
         };
         if better {
-            chosen = Some((*key, stats.removable_duration_secs, entry_idx));
+            chosen = Some((*key, stats.removable_duration_secs, entry_score, entry_idx));
         }
     }
 
-    chosen.map(|(_, _, idx)| idx)
+    chosen.map(|(_, _, _, idx)| idx)
 }
 
 /// Returns the minimum safe `out_secs` inside `[in_secs, current_out_secs]` so that shortening

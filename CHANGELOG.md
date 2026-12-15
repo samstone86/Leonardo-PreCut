@@ -34,6 +34,7 @@
 - Apply rustfmt formatting across Rust workspace to satisfy CI formatting checks
 - Fix rustfmt formatting in Milestone 13–15 Rust modules (`similarity.rs`, `variety.rs`, `audio_mix.rs`, `export.rs`, `src-tauri/src/lib.rs`)
 - Fix rustfmt formatting in Version 2.5 Rust modules (`fcpxml/export.rs`, `planner/cutdown.rs`)
+- Fix Stage 1 cutdown cluster tie-breaker in `planner/cutdown.rs` to drop the lower-quality candidate first when two day/location clusters have equal removable duration
 - Fix Tauri 2 macro re-export collision (`E0255`) by making `save_cut_plan` and `recalculate_cut_plan` crate-private in `src-tauri/src/lib.rs`
 - Fix UI freeze when toggling options in `5. Export` (and saving cut plans) on large 200+ clip projects: return only `ExportOptions` / `()` instead of the full multi-megabyte `ProjectFile` over Tauri IPC, offload `project_store::save_project` to `tokio::task::spawn_blocking`, coalesce rapid toggle saves in `projectStore.ts`, and skip redundant post-export full-project reloads
 - Fix byte iteration in FNV-1a clip hash and remove unused workspace dependency `anyhow`
