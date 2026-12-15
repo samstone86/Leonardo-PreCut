@@ -1,5 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import {
+  ArrowRight,
+  Clock,
+  Download,
+  Film,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-vue-next';
 import CameraSyncPanel from '@/components/CameraSyncPanel.vue';
 import ClipCard from '@/components/ClipCard.vue';
 import { formatOffsetSecs, useProjectStore } from '@/stores/projectStore';
@@ -15,11 +26,15 @@ const selectedFilter = ref<ClipFilter>('all');
 const selectedSort = ref<SortOrder>('chronological');
 const searchQuery = ref('');
 const updatingClipId = ref<string | null>(null);
+const showSyncDrawer = ref(false);
 
 const clips = computed(() => store.project?.clips ?? []);
 const normalizedSearch = computed(() => searchQuery.value.trim().toLowerCase());
 const hasActiveFilters = computed(
   () => selectedFilter.value !== 'all' || normalizedSearch.value.length > 0,
+);
+const activeCameraOffsetCount = computed(
+  () => store.cameraSummaries.filter((item) => item.currentOffsetSecs !== 0).length,
 );
 
 function resetFilters(): void {
@@ -226,61 +241,110 @@ function handleAddToTimeline(clip: Clip): void {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Filter- und Sortierleiste -->
-    <section class="card card-border bg-base-200">
-      <div class="card-body gap-3">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Clip-Filter">
-            <button
-              v-for="option in filterOptions"
-              :key="option.id"
-              type="button"
-              class="btn btn-sm"
-              :class="selectedFilter === option.id ? 'btn-active' : 'btn-ghost'"
-              @click="selectedFilter = option.id"
-            >
-              <span>{{ option.label }}</span>
-              <span class="badge badge-sm badge-soft">{{ counts[option.id] }}</span>
-            </button>
-          </div>
+  <div class="flex h-full flex-col gap-4 p-5">
+    <!-- Top Studio Toolbar -->
+    <section class="glass-panel-strong shrink-0 rounded-box px-4 py-3">
+      <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <!-- Filter Pill Group + Zähler -->
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Clip-Filter">
+          <button
+            v-for="option in filterOptions"
+            :key="option.id"
+            type="button"
+            class="btn btn-sm rounded-full"
+            :class="selectedFilter === option.id ? 'btn-primary' : 'btn-ghost'"
+            @click="selectedFilter = option.id"
+          >
+            <span>{{ option.label }}</span>
+            <span class="badge badge-xs badge-soft">{{ counts[option.id] }}</span>
+          </button>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <span
+            v-if="clips.length > 0"
+            class="ml-1 hidden text-xs text-base-content/75 sm:inline-block"
+          >
+            {{ displayedClips.length }} / {{ clips.length }}
+          </span>
+        </div>
+
+        <!-- Suche, Sortierung & Studio-Aktionen -->
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="input input-sm flex w-full items-center gap-2 sm:w-56">
+            <Search class="h-4 w-4 shrink-0 text-base-content/60" :stroke-width="1.75" />
             <input
               v-model="searchQuery"
               type="search"
-              class="input input-sm w-full sm:w-56"
-              placeholder="Dateiname oder Kamera suchen…"
+              class="grow"
+              placeholder="Dateiname oder Kamera…"
               aria-label="Dateiname oder Kamera suchen"
             />
-            <button
-              v-if="hasActiveFilters"
-              type="button"
-              class="btn btn-sm btn-ghost"
-              @click="resetFilters"
+          </label>
+
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            class="btn btn-sm btn-ghost"
+            title="Filter zurücksetzen"
+            @click="resetFilters"
+          >
+            <RotateCcw class="h-3.5 w-3.5" :stroke-width="1.75" />
+            <span>Zurücksetzen</span>
+          </button>
+
+          <select
+            id="review-sort"
+            v-model="selectedSort"
+            class="select select-sm w-full sm:w-52"
+            aria-label="Sortierung"
+          >
+            <option value="chronological">Aufnahmezeit (chronologisch)</option>
+            <option value="timelineOrder">Timeline-Reihenfolge</option>
+            <option value="score">Score</option>
+          </select>
+
+          <button
+            v-if="store.hasProject && store.probedClipCount > 0"
+            type="button"
+            class="btn btn-sm"
+            :class="store.pendingAnalysisCount > 0 ? 'btn-secondary' : 'btn-outline'"
+            :disabled="store.isBusy"
+            @click="store.analyzeClips()"
+          >
+            <Sparkles class="h-4 w-4" :stroke-width="1.75" />
+            <span>Clips analysieren</span>
+            <span class="badge badge-xs badge-soft">
+              {{ store.analyzedClipCount }} / {{ store.probedClipCount }}
+            </span>
+          </button>
+
+          <button
+            v-if="store.probedClipCount > 0"
+            type="button"
+            class="btn btn-sm"
+            :class="showSyncDrawer ? 'btn-accent' : 'btn-outline'"
+            :aria-expanded="showSyncDrawer"
+            @click="showSyncDrawer = !showSyncDrawer"
+          >
+            <Clock class="h-4 w-4" :stroke-width="1.75" />
+            <span>Kamera-Sync</span>
+            <span
+              v-if="activeCameraOffsetCount > 0"
+              class="badge badge-xs badge-primary badge-soft font-mono"
             >
-              Filter zurücksetzen
-            </button>
-            <button
-              v-if="store.hasProject && store.probedClipCount > 0"
-              type="button"
-              class="btn btn-sm"
-              :class="store.pendingAnalysisCount > 0 ? 'btn-primary' : ''"
-              :disabled="store.isBusy"
-              @click="store.analyzeClips()"
-            >
-              <span>Clips analysieren</span>
-              <span class="badge badge-sm badge-soft">
-                {{ store.analyzedClipCount }} / {{ store.probedClipCount }}
-              </span>
-            </button>
-            <label for="review-sort" class="text-sm text-base-content/70">Sortierung:</label>
-            <select id="review-sort" v-model="selectedSort" class="select select-sm w-full sm:w-60">
-              <option value="chronological">Aufnahmezeit (chronologisch)</option>
-              <option value="timelineOrder">Timeline-Reihenfolge</option>
-              <option value="score">Score</option>
-            </select>
-          </div>
+              {{ activeCameraOffsetCount }}
+            </span>
+          </button>
+
+          <button
+            v-if="clips.length > 0"
+            type="button"
+            class="btn btn-sm"
+            :class="isReviewStepReady ? 'btn-studio-primary glow-primary' : 'btn-primary'"
+            @click="store.setActiveTab('rules')"
+          >
+            <span>Weiter zu Regeln</span>
+            <ArrowRight class="h-4 w-4" :stroke-width="1.75" />
+          </button>
         </div>
       </div>
     </section>
@@ -289,39 +353,18 @@ function handleAddToTimeline(clip: Clip): void {
     <div
       v-if="clips.length > 0 && selectedSort === 'score' && store.analyzedClipCount === 0"
       role="alert"
-      class="alert alert-info alert-soft py-2.5 text-sm sm:alert-horizontal"
+      class="alert alert-info alert-soft shrink-0 py-2 text-sm sm:alert-horizontal"
     >
       <span>
         Noch keine Clips analysiert – Score-Sortierung verwendet aktuell die Aufnahmezeit.
       </span>
     </div>
 
-    <!-- Zählerzeile & nächster Schritt -->
-    <div
-      v-if="clips.length > 0"
-      class="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/70"
-    >
-      <span>{{ displayedClips.length }} von {{ clips.length }} Clips angezeigt</span>
-      <div v-if="isReviewStepReady" class="aura aura-dual aura-sm text-primary bg-accent">
-        <button type="button" class="btn btn-primary btn-sm" @click="store.setActiveTab('rules')">
-          Weiter zu 3. Schnittregeln
-        </button>
-      </div>
-      <button
-        v-else
-        type="button"
-        class="btn btn-primary btn-sm"
-        @click="store.setActiveTab('rules')"
-      >
-        Weiter zu 3. Schnittregeln
-      </button>
-    </div>
-
     <!-- Hinweis auf noch nicht geprobte Clips -->
     <div
       v-if="store.hasProject && store.unprobedClipCount > 0"
       role="alert"
-      class="alert alert-info alert-soft sm:alert-horizontal"
+      class="alert alert-info alert-soft shrink-0 py-2.5 sm:alert-horizontal"
     >
       <span>
         {{ store.unprobedClipCount }}
@@ -334,100 +377,144 @@ function handleAddToTimeline(clip: Clip): void {
         :disabled="store.isBusy"
         @click="store.probeMissingClips()"
       >
-        Metadaten &amp; Vorschaubilder laden ({{ store.unprobedClipCount }} Clips)
+        <Download class="h-4 w-4" :stroke-width="1.75" />
+        <span>Metadaten &amp; Vorschaubilder laden ({{ store.unprobedClipCount }} Clips)</span>
       </button>
     </div>
 
-    <!-- Kamera-Zeitversatz & Synchronisation -->
-    <CameraSyncPanel v-if="store.probedClipCount > 0" />
-
-    <!-- Clip-Karten-Grid -->
-    <section
-      v-if="displayedClips.length > 0"
-      class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      aria-label="Clip-Übersicht"
-    >
-      <div v-for="clip in displayedClips" :key="clip.id" class="flex min-w-0 flex-col gap-1.5">
-        <ClipCard
-          class="flex-1"
-          :clip="clip"
-          :disabled="store.isBusy || updatingClipId === clip.id"
-          @decide="handleClipDecision"
-        />
-        <div v-if="cutPlanReasonByClipId[clip.id]" class="flex items-center">
-          <span
-            class="badge badge-soft badge-xs max-w-full"
-            :class="
-              cutPlanReasonByClipId[clip.id]?.kind === 'skipped' ? 'badge-warning' : 'badge-info'
-            "
-            :title="cutPlanReasonByClipId[clip.id]?.text"
-          >
-            <span class="truncate">{{ cutPlanReasonByClipId[clip.id]?.text }}</span>
-          </span>
-        </div>
-        <div
-          v-if="getClipSyncInfo(clip)"
-          class="flex items-center justify-between gap-2 rounded-field border border-primary/30 bg-base-200 px-3 py-1.5 text-xs"
-          :title="getClipSyncInfo(clip)?.tooltip"
+    <!-- Main Split Area: Clip Grid + Collapsible Right Sync Drawer -->
+    <div class="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+      <!-- Clip Grid Container with CSS Container Query -->
+      <div class="studio-scroll min-w-0 flex-1 overflow-y-auto pr-1 [container-type:inline-size]">
+        <!-- Clip-Karten-Grid -->
+        <section
+          v-if="displayedClips.length > 0"
+          class="grid grid-cols-[repeat(auto-fill,minmax(265px,1fr))] gap-4"
+          aria-label="Clip-Übersicht"
         >
-          <span class="truncate text-base-content/80">
-            Korrigiert: {{ getClipSyncInfo(clip)?.effectiveLabel }}
-          </span>
-          <span class="badge badge-xs badge-primary badge-soft shrink-0 font-mono">
-            ({{ getClipSyncInfo(clip)?.offsetLabel }})
-          </span>
-        </div>
-        <div v-if="store.hasCutPlan && clip.decision !== 'rejected'" class="flex justify-end">
+          <div v-for="clip in displayedClips" :key="clip.id" class="flex min-w-0 flex-col gap-1.5">
+            <ClipCard
+              class="flex-1"
+              :clip="clip"
+              :disabled="store.isBusy || updatingClipId === clip.id"
+              @decide="handleClipDecision"
+            />
+            <div v-if="cutPlanReasonByClipId[clip.id]" class="flex items-center">
+              <span
+                class="badge badge-soft badge-xs max-w-full"
+                :class="
+                  cutPlanReasonByClipId[clip.id]?.kind === 'skipped'
+                    ? 'badge-warning'
+                    : 'badge-info'
+                "
+                :title="cutPlanReasonByClipId[clip.id]?.text"
+              >
+                <span class="truncate">{{ cutPlanReasonByClipId[clip.id]?.text }}</span>
+              </span>
+            </div>
+            <div
+              v-if="getClipSyncInfo(clip)"
+              class="flex items-center justify-between gap-2 rounded-field border border-primary/30 bg-base-200/70 px-3 py-1.5 text-xs"
+              :title="getClipSyncInfo(clip)?.tooltip"
+            >
+              <span class="flex min-w-0 items-center gap-1.5 text-base-content/80">
+                <Clock class="h-3.5 w-3.5 shrink-0 text-primary" :stroke-width="1.75" />
+                <span class="truncate"
+                  >Korrigiert: {{ getClipSyncInfo(clip)?.effectiveLabel }}</span
+                >
+              </span>
+              <span class="badge badge-xs badge-primary badge-soft shrink-0 font-mono">
+                ({{ getClipSyncInfo(clip)?.offsetLabel }})
+              </span>
+            </div>
+            <div v-if="store.hasCutPlan && clip.decision !== 'rejected'" class="flex justify-end">
+              <button
+                type="button"
+                class="btn btn-xs btn-outline btn-secondary"
+                :disabled="store.isBusy"
+                @click="handleAddToTimeline(clip)"
+              >
+                <Plus class="h-3.5 w-3.5" :stroke-width="1.75" />
+                <span>In Timeline</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Filter-Leerzustand -->
+        <section v-else-if="clips.length > 0" class="card glass-panel">
+          <div class="card-body items-center py-14 text-center">
+            <Search class="h-8 w-8 text-base-content/50" :stroke-width="1.75" />
+            <h2 class="card-title text-base">Keine Clips für die aktuelle Auswahl</h2>
+            <p class="max-w-md text-sm text-base-content/75">
+              Für den gewählten Filter oder Suchbegriff wurden keine passenden Clips gefunden.
+            </p>
+            <div class="card-actions pt-2">
+              <button type="button" class="btn btn-sm btn-outline" @click="resetFilters">
+                <RotateCcw class="h-4 w-4" :stroke-width="1.75" />
+                <span>Filter zurücksetzen</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Projekt-/Import-Leerzustand -->
+        <section v-else class="card glass-panel">
+          <div class="card-body items-center py-16 text-center">
+            <Film class="h-9 w-9 text-base-content/50" :stroke-width="1.75" />
+            <h2 class="card-title">
+              {{ store.hasProject ? 'Noch keine Clips zum Sichten' : 'Kein Projekt geöffnet' }}
+            </h2>
+            <p class="max-w-lg text-sm text-base-content/75">
+              <template v-if="store.hasProject">
+                Importieren Sie im Schritt „1. Projekt &amp; Import“ Medienordner oder eine
+                DaVinci-Resolve-FCPXML-Timeline, um hier die Clip-Karten mit Hover-Vorschau,
+                Hochformat-Hinweis und Schnell-Aktionen zu sichten.
+              </template>
+              <template v-else>
+                Legen Sie im Schritt „1. Projekt &amp; Import“ zuerst ein Projekt an oder öffnen Sie
+                ein bestehendes Projekt.
+              </template>
+            </p>
+            <div class="card-actions pt-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-studio-primary glow-primary"
+                @click="store.setActiveTab('import')"
+              >
+                <span>Zu Projekt &amp; Import</span>
+                <ArrowRight class="h-4 w-4" :stroke-width="1.75" />
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Collapsible Right Sync Drawer -->
+      <aside
+        v-if="showSyncDrawer && store.probedClipCount > 0"
+        class="glass-panel-strong studio-scroll w-full shrink-0 overflow-y-auto rounded-box p-4 lg:w-[420px]"
+        aria-label="Kamera-Sync"
+      >
+        <div
+          class="mb-4 flex items-center justify-between gap-2 border-b border-base-content/10 pb-3"
+        >
+          <div class="flex items-center gap-2">
+            <Clock class="h-4 w-4 text-primary shrink-0" :stroke-width="1.75" />
+            <h2 class="text-sm font-semibold tracking-tight">Kamera-Sync</h2>
+          </div>
           <button
             type="button"
-            class="btn btn-sm btn-outline btn-secondary"
-            :disabled="store.isBusy"
-            @click="handleAddToTimeline(clip)"
+            class="btn btn-xs btn-ghost btn-square"
+            aria-label="Kamera-Sync schließen"
+            @click="showSyncDrawer = false"
           >
-            + In Timeline
+            <X class="h-4 w-4" :stroke-width="1.75" />
           </button>
         </div>
-      </div>
-    </section>
 
-    <!-- Filter-Leerzustand -->
-    <section v-else-if="clips.length > 0" class="card card-dash bg-base-200">
-      <div class="card-body items-center py-12 text-center">
-        <h2 class="card-title text-base">Keine Clips für die aktuelle Auswahl</h2>
-        <p class="max-w-md text-sm text-base-content/70">
-          Für den gewählten Filter oder Suchbegriff wurden keine passenden Clips gefunden.
-        </p>
-        <div class="card-actions pt-2">
-          <button type="button" class="btn btn-sm" @click="resetFilters">
-            Filter zurücksetzen
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Projekt-/Import-Leerzustand -->
-    <section v-else class="card card-dash bg-base-200">
-      <div class="card-body items-center py-16 text-center">
-        <h2 class="card-title">
-          {{ store.hasProject ? 'Noch keine Clips zum Sichten' : 'Kein Projekt geöffnet' }}
-        </h2>
-        <p class="max-w-lg text-sm text-base-content/70">
-          <template v-if="store.hasProject">
-            Importieren Sie im Schritt „1. Projekt &amp; Import“ Medienordner oder eine
-            DaVinci-Resolve-FCPXML-Timeline, um hier die Clip-Karten mit Hover-Vorschau,
-            Hochformat-Hinweis und Schnell-Aktionen zu sichten.
-          </template>
-          <template v-else>
-            Legen Sie im Schritt „1. Projekt &amp; Import“ zuerst ein Projekt an oder öffnen Sie ein
-            bestehendes Projekt.
-          </template>
-        </p>
-        <div class="card-actions pt-2">
-          <button type="button" class="btn btn-sm" @click="store.setActiveTab('import')">
-            Zu Projekt &amp; Import
-          </button>
-        </div>
-      </div>
-    </section>
+        <CameraSyncPanel />
+      </aside>
+    </div>
   </div>
 </template>

@@ -1,5 +1,33 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Clapperboard,
+  FastForward,
+  Film,
+  Lock,
+  MousePointer2,
+  MoveHorizontal,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  RefreshCw,
+  Rewind,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  Trash2,
+  Undo2,
+  Unlock,
+  Volume2,
+  VolumeX,
+} from 'lucide-vue-next';
 import TimelineCanvas from '@/components/TimelineCanvas.vue';
 import { computeDuckingCurve, PlaybackEngine, type PlaybackState } from '@/services/playbackEngine';
 import { formatIpcError, pickMusicFiles, toThumbnailUrl } from '@/services/tauri';
@@ -18,6 +46,7 @@ import {
 import type { Clip, CutEntry, CutPlan, MusicRules, MusicTrack } from '@/types/project';
 
 type EditMode = 'select' | 'slip';
+type InspectorTab = 'music' | 'clip' | 'alternatives';
 
 interface TrimEntryPayload {
   entryIndex: number;
@@ -69,7 +98,7 @@ const videoARef = ref<HTMLVideoElement | null>(null);
 const videoBRef = ref<HTMLVideoElement | null>(null);
 const selectedEntryIndex = ref<number | null>(null);
 const editMode = ref<EditMode>('select');
-const showAlternatives = ref<boolean>(false);
+const activeInspectorTab = ref<InspectorTab>('music');
 
 const playbackState = ref<PlaybackState>({
   isPlaying: false,
@@ -131,6 +160,15 @@ const selectedEntry = computed<CutEntry | null>(() => {
 });
 
 const isSelectedLocked = computed(() => Boolean(selectedEntry.value?.locked));
+
+const selectedClipName = computed<string | null>(() => {
+  const entry = selectedEntry.value;
+  if (!entry) {
+    return null;
+  }
+  const clip = clipsById.value[entry.clipId];
+  return extractFileName(clip?.sourcePath ?? entry.sourcePath);
+});
 
 const selectedJCutFrames = computed<number>(() => selectedEntry.value?.jCutFrames ?? 0);
 const selectedLCutFrames = computed<number>(() => selectedEntry.value?.lCutFrames ?? 0);
@@ -391,6 +429,9 @@ function handleSeek(timeSecs: number): void {
 
 function handleSelectEntry(index: number | null): void {
   selectedEntryIndex.value = index;
+  if (index !== null && activeInspectorTab.value === 'music') {
+    activeInspectorTab.value = 'clip';
+  }
 }
 
 function handleRequestPeaks(targetId: string): void {
@@ -677,197 +718,68 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="flex h-full flex-col gap-3 overflow-hidden p-4">
     <!-- Leerzustand: Kein Projekt -->
-    <section v-if="!store.hasProject" class="card card-dash bg-base-200">
-      <div class="card-body items-center gap-3 py-14 text-center">
-        <h2 class="card-title">Kein Projekt geöffnet</h2>
-        <p class="max-w-lg text-sm text-base-content/70">
+    <div v-if="!store.hasProject" class="flex h-full items-center justify-center p-6">
+      <section class="glass-panel max-w-md rounded-box p-8 text-center">
+        <div
+          class="mx-auto mb-4 flex size-12 items-center justify-center rounded-box bg-primary/15 text-primary"
+        >
+          <Film class="size-6" :stroke-width="1.75" />
+        </div>
+        <h2 class="text-lg font-semibold text-base-content">Kein Projekt geöffnet</h2>
+        <p class="mt-2 text-sm text-base-content/70">
           Legen Sie zuerst ein Projekt an oder öffnen Sie ein bestehendes Projekt, um die Timeline
           und die Videovorschau zu nutzen.
         </p>
-        <div class="card-actions pt-2">
+        <div class="mt-5 flex justify-center">
           <button
             type="button"
-            class="btn btn-sm btn-primary"
+            class="btn btn-sm btn-studio-primary glow-primary gap-1.5"
             @click="store.setActiveTab('import')"
           >
             Zu 1. Projekt &amp; Import
+            <ArrowRight class="size-4" :stroke-width="1.75" />
           </button>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <!-- Leerzustand: Kein Schnittplan -->
-    <section v-else-if="!store.hasCutPlan" class="card card-dash bg-base-200">
-      <div class="card-body items-center gap-3 py-14 text-center">
-        <h2 class="card-title">Noch kein Schnittplan vorhanden</h2>
-        <p class="max-w-lg text-sm text-base-content/70">
+    <div v-else-if="!store.hasCutPlan" class="flex h-full items-center justify-center p-6">
+      <section class="glass-panel max-w-md rounded-box p-8 text-center">
+        <div
+          class="mx-auto mb-4 flex size-12 items-center justify-center rounded-box bg-accent/15 text-accent"
+        >
+          <SlidersHorizontal class="size-6" :stroke-width="1.75" />
+        </div>
+        <h2 class="text-lg font-semibold text-base-content">Noch kein Schnittplan vorhanden</h2>
+        <p class="mt-2 text-sm text-base-content/70">
           Berechnen Sie zuerst im Schritt „3. Schnittregeln“ einen Schnittplan, bevor Sie die
           Timeline prüfen und Musik hinzufügen.
         </p>
-        <div class="card-actions pt-2">
-          <button type="button" class="btn btn-sm btn-primary" @click="store.setActiveTab('rules')">
+        <div class="mt-5 flex justify-center">
+          <button
+            type="button"
+            class="btn btn-sm btn-studio-primary glow-primary gap-1.5"
+            @click="store.setActiveTab('rules')"
+          >
             Zu 3. Schnittregeln
+            <ArrowRight class="size-4" :stroke-width="1.75" />
           </button>
         </div>
-      </div>
-    </section>
-
-    <!-- Aktive Timeline-Ansicht -->
-    <template v-else>
-      <!-- Kopf- & Steuerkarte -->
-      <section class="card card-border bg-base-200">
-        <div class="card-body gap-3 py-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                class="badge badge-sm tabular-nums"
-                :class="allProxiesReady ? 'badge-soft badge-success' : 'badge-soft badge-info'"
-              >
-                Proxys: {{ readyProxyCount }} / {{ uniqueCutPlanClipIds.length }}
-              </span>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                :disabled="store.isBusy"
-                @click="handleGenerateProxies"
-              >
-                Vorschau-Proxys erstellen
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-outline"
-                :disabled="store.isBusy"
-                @click="handleAddMusic"
-              >
-                Musik hinzufügen
-              </button>
-            </div>
-
-            <div class="aura aura-dual aura-sm text-primary bg-accent">
-              <button
-                type="button"
-                class="btn btn-sm btn-primary"
-                :disabled="store.isBusy"
-                @click="store.setActiveTab('export')"
-              >
-                Weiter zu 5. Export
-              </button>
-            </div>
-          </div>
-
-          <div
-            v-if="musicTracks.length > 0"
-            class="rounded-box border border-base-300 bg-base-100 p-2.5"
-          >
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-semibold text-base-content">
-                  Musikspur ({{ musicTracks.length }})
-                </span>
-                <span
-                  v-if="musicStatusBadge"
-                  class="badge badge-sm tabular-nums"
-                  :class="musicStatusBadge.badgeClass"
-                >
-                  {{ musicStatusBadge.label }}
-                </span>
-              </div>
-              <button
-                type="button"
-                class="btn btn-sm btn-ghost"
-                @click="store.setActiveTab('rules')"
-              >
-                Regeln
-              </button>
-            </div>
-
-            <ul class="flex flex-col gap-1.5" aria-label="Musik-Tracks">
-              <li
-                v-for="(track, index) in musicTracks"
-                :key="track.id"
-                class="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 bg-base-200 px-2.5 py-1.5"
-              >
-                <div class="flex min-w-0 flex-1 items-center gap-2">
-                  <span class="font-mono text-xs text-base-content/70 tabular-nums">
-                    {{ index + 1 }}.
-                  </span>
-                  <span
-                    class="truncate text-xs font-medium text-base-content"
-                    :title="track.sourcePath"
-                  >
-                    {{ extractFileName(track.sourcePath) }}
-                  </span>
-                  <span class="shrink-0 font-mono text-xs text-base-content/70 tabular-nums">
-                    {{ formatShortDuration(track.durationSecs) }}
-                  </span>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                  <label class="flex items-center gap-1.5 text-xs text-base-content/75">
-                    <span class="font-mono text-xs text-accent tabular-nums">
-                      {{ formatGainDb(track.gainDb) }}
-                    </span>
-                    <input
-                      type="number"
-                      :min="MIN_MUSIC_GAIN_DB"
-                      :max="MAX_MUSIC_GAIN_DB"
-                      step="0.5"
-                      class="input input-sm w-20 text-right font-mono tabular-nums"
-                      :value="track.gainDb"
-                      :disabled="store.isBusy"
-                      :aria-label="`Pegel in dB für ${extractFileName(track.sourcePath)}`"
-                      @change="onMusicGainInputChange(track.id, $event)"
-                    />
-                  </label>
-
-                  <div class="join">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-square btn-ghost join-item border border-base-300"
-                      :disabled="index === 0 || store.isBusy"
-                      title="Track nach oben verschieben"
-                      :aria-label="`${extractFileName(track.sourcePath)} nach oben verschieben`"
-                      @click="handleMoveMusicTrack(index, -1)"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-square btn-ghost join-item border border-base-300"
-                      :disabled="index === musicTracks.length - 1 || store.isBusy"
-                      title="Track nach unten verschieben"
-                      :aria-label="`${extractFileName(track.sourcePath)} nach unten verschieben`"
-                      @click="handleMoveMusicTrack(index, 1)"
-                    >
-                      ↓
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-square btn-ghost text-error"
-                    :disabled="store.isBusy"
-                    title="Track entfernen"
-                    :aria-label="`${extractFileName(track.sourcePath)} entfernen`"
-                    @click="handleRemoveMusicTrack(track.id)"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </li>
-            </ul>
-          </div>
-        </div>
       </section>
+    </div>
 
-      <!-- Dual-Video-Vorschau & Transportleiste -->
-      <section class="card card-border bg-base-200">
-        <div class="card-body gap-3 p-4">
-          <!-- Dual-<video> Player -->
+    <!-- Aktive NLE Split-Studio Ansicht -->
+    <template v-else>
+      <!-- Top Row: Monitor Deck + Studio Inspector -->
+      <div class="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+        <!-- Left Monitor Deck -->
+        <section class="glass-panel flex min-w-0 flex-1 flex-col gap-2.5 rounded-box p-3">
+          <!-- Dual-<video> Preview Stage -->
           <div
-            class="relative mx-auto aspect-video w-full max-w-4xl overflow-hidden rounded-box bg-base-300"
+            class="relative min-h-0 flex-1 overflow-hidden rounded-box border border-base-content/10 bg-base-100"
           >
             <video
               ref="videoARef"
@@ -892,230 +804,418 @@ onUnmounted(() => {
               "
             />
 
-            <!-- Top-Right Overlay: Proxy/Original & Clip-Name -->
+            <!-- Top-Right Glass Clip / Proxy Pill -->
             <div
-              class="pointer-events-none absolute top-2.5 right-2.5 z-20 flex max-w-[80%] items-center gap-2"
+              class="glass-panel-strong pointer-events-none absolute top-2.5 right-2.5 z-20 flex max-w-[80%] items-center gap-1.5 rounded-full px-2.5 py-1"
             >
               <span
                 v-if="activeClipName"
-                class="badge badge-sm max-w-64 truncate border-base-300 bg-base-100/80 text-base-content"
+                class="max-w-56 truncate text-xs font-medium text-base-content"
               >
                 {{ activeClipName }}
               </span>
               <span
-                class="badge badge-sm"
-                :class="
-                  playbackState.usingProxy
-                    ? 'badge-primary'
-                    : 'border-base-300 bg-base-100/80 text-base-content/85'
-                "
+                class="badge badge-xs"
+                :class="playbackState.usingProxy ? 'badge-primary' : 'badge-ghost'"
               >
                 {{ playbackState.usingProxy ? 'Proxy' : 'Original' }}
               </span>
             </div>
           </div>
 
-          <!-- Transport-Steuerleiste -->
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div class="flex flex-wrap items-center gap-1.5">
+          <!-- Compact Bottom Transport Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                class="btn btn-sm btn-ghost"
+                class="btn btn-sm btn-square btn-ghost"
                 title="Vorheriger Schnitt (←)"
+                aria-label="Vorheriger Schnitt"
                 @click="engine.stepToPrevCut()"
               >
-                ⏮ Vorheriger Schnitt
+                <SkipBack class="size-4" :stroke-width="1.75" />
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-ghost"
+                class="btn btn-sm btn-square btn-ghost"
                 title="Rückwärts (J)"
+                aria-label="Rückwärts"
                 @click="engine.shuttle('j')"
               >
-                ⏪ J
+                <Rewind class="size-4" :stroke-width="1.75" />
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-primary"
+                class="btn btn-sm btn-studio-primary glow-primary gap-1.5 px-3"
                 title="Wiedergabe / Pause (Leertaste)"
+                :aria-label="playbackState.isPlaying ? 'Pause' : 'Abspielen'"
                 @click="engine.togglePlay()"
               >
-                {{ playbackState.isPlaying ? '⏸ Pause' : '▶ Abspielen' }}
+                <Pause v-if="playbackState.isPlaying" class="size-4" :stroke-width="1.75" />
+                <Play v-else class="size-4" :stroke-width="1.75" />
+                <span class="hidden sm:inline">
+                  {{ playbackState.isPlaying ? 'Pause' : 'Play' }}
+                </span>
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-ghost"
+                class="btn btn-sm btn-square btn-ghost"
                 title="Stopp (K)"
+                aria-label="Stopp"
                 @click="engine.shuttle('k')"
               >
-                ⏹ K
+                <Square class="size-3.5" :stroke-width="1.75" />
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-ghost"
+                class="btn btn-sm btn-square btn-ghost"
                 title="Vorwärts (L)"
+                aria-label="Vorwärts"
                 @click="engine.shuttle('l')"
               >
-                ⏩ L
+                <FastForward class="size-4" :stroke-width="1.75" />
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-ghost"
+                class="btn btn-sm btn-square btn-ghost"
                 title="Nächster Schnitt (→)"
+                aria-label="Nächster Schnitt"
                 @click="engine.stepToNextCut()"
               >
-                Nächster Schnitt ⏭
+                <SkipForward class="size-4" :stroke-width="1.75" />
               </button>
 
               <span
                 v-if="showSpeedBadge"
-                class="badge badge-accent badge-sm font-mono tabular-nums"
+                class="badge badge-accent badge-sm ml-1 font-mono tabular-nums"
               >
                 {{ speedBadgeLabel }}
               </span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="font-mono text-sm tabular-nums">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div
+                class="rounded-field border border-base-content/10 bg-base-100/60 px-2.5 py-1 font-mono text-xs tabular-nums"
+              >
                 <span class="font-semibold text-base-content">{{ currentTimecode }}</span>
-                <span class="mx-1 text-base-content/70">/</span>
-                <span class="text-base-content/75">{{ totalTimecode }}</span>
+                <span class="mx-1 text-base-content/50">/</span>
+                <span class="text-base-content/70">{{ totalTimecode }}</span>
               </div>
 
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1">
                 <button
                   type="button"
-                  class="btn btn-sm"
+                  class="btn btn-sm gap-1.5"
                   :class="playbackState.clipAudioMuted ? 'btn-warning btn-outline' : 'btn-ghost'"
                   :aria-pressed="playbackState.clipAudioMuted"
+                  title="Clip-Ton stummschalten"
                   @click="toggleClipAudioMute"
                 >
-                  {{ playbackState.clipAudioMuted ? 'Clip-Ton: Stumm' : 'Clip-Ton: An' }}
+                  <VolumeX
+                    v-if="playbackState.clipAudioMuted"
+                    class="size-4"
+                    :stroke-width="1.75"
+                  />
+                  <Volume2 v-else class="size-4" :stroke-width="1.75" />
+                  <span class="hidden text-xs xl:inline">Clip</span>
                 </button>
                 <button
                   type="button"
-                  class="btn btn-sm"
+                  class="btn btn-sm gap-1.5"
                   :class="playbackState.musicMuted ? 'btn-warning btn-outline' : 'btn-ghost'"
                   :aria-pressed="playbackState.musicMuted"
+                  title="Musik stummschalten"
                   @click="toggleMusicMute"
                 >
-                  {{ playbackState.musicMuted ? 'Musik: Stumm' : 'Musik: An' }}
+                  <VolumeX v-if="playbackState.musicMuted" class="size-4" :stroke-width="1.75" />
+                  <Music v-else class="size-4" :stroke-width="1.75" />
+                  <span class="hidden text-xs xl:inline">Musik</span>
                 </button>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Canvas-Timeline & Bearbeitungsleiste -->
-      <section class="card card-border bg-base-200">
-        <div class="card-body gap-3 p-3">
-          <!-- Edit-Toolbar -->
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 pb-2.5"
-          >
-            <!-- Globale Timeline-Steuerung -->
-            <div class="flex flex-wrap items-center gap-2">
-              <!-- Undo / Redo -->
-              <div class="join">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost join-item border border-base-300"
-                  :disabled="!history.canUndo || store.isBusy"
-                  :title="undoTooltip"
-                  @click="history.undo()"
-                >
-                  ↶ Rückgängig
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost join-item border border-base-300"
-                  :disabled="!history.canRedo || store.isBusy"
-                  :title="redoTooltip"
-                  @click="history.redo()"
-                >
-                  ↷ Wiederholen
-                </button>
-              </div>
-
-              <!-- Edit-Modus -->
-              <div class="join" role="group" aria-label="Bearbeitungsmodus">
-                <button
-                  type="button"
-                  class="btn btn-sm join-item"
-                  :class="
-                    editMode === 'select' ? 'btn-primary' : 'btn-ghost border border-base-300'
-                  "
-                  :aria-pressed="editMode === 'select'"
-                  @click="editMode = 'select'"
-                >
-                  Auswahl / Umordnen
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm join-item"
-                  :class="editMode === 'slip' ? 'btn-primary' : 'btn-ghost border border-base-300'"
-                  :aria-pressed="editMode === 'slip'"
-                  @click="editMode = 'slip'"
-                >
-                  Slip
-                </button>
-              </div>
+        <!-- Right Studio Inspector -->
+        <aside
+          class="glass-panel-strong studio-scroll flex w-full shrink-0 flex-col gap-3 overflow-y-auto rounded-box p-3 lg:w-80 xl:w-96"
+          aria-label="Studio-Inspektor"
+        >
+          <!-- Compact Top Action Bar -->
+          <div class="flex flex-col gap-2 border-b border-base-content/10 pb-3">
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="badge badge-sm tabular-nums"
+                :class="allProxiesReady ? 'badge-soft badge-success' : 'badge-soft badge-info'"
+              >
+                Proxys: {{ readyProxyCount }} / {{ uniqueCutPlanClipIds.length }}
+              </span>
 
               <button
                 type="button"
-                class="btn btn-sm btn-secondary"
+                class="btn btn-sm btn-studio-primary glow-primary gap-1.5"
                 :disabled="store.isBusy"
-                title="Ungesperrte Clips neu planen, gesperrte behalten"
-                @click="handleRecalculateCutPlan"
+                @click="store.setActiveTab('export')"
               >
-                Neu berechnen
+                Weiter zu Export
+                <ArrowRight class="size-3.5" :stroke-width="1.75" />
               </button>
-
-              <span class="text-xs text-base-content/70">Alt = Einrasten aus</span>
             </div>
 
-            <div class="divider divider-horizontal mx-0 hidden sm:flex" aria-hidden="true"></div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost gap-1.5 border border-base-content/10"
+                :disabled="store.isBusy"
+                @click="handleGenerateProxies"
+              >
+                <Clapperboard class="size-3.5 text-primary" :stroke-width="1.75" />
+                <span class="truncate">Vorschau-Proxys</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost gap-1.5 border border-base-content/10"
+                :disabled="store.isBusy"
+                @click="handleAddMusic"
+              >
+                <Music class="size-3.5 text-accent" :stroke-width="1.75" />
+                <span>Musik +</span>
+              </button>
+            </div>
+          </div>
 
-            <!-- Ausgewählter Clip -->
-            <div class="flex flex-wrap items-center gap-2">
-              <template v-if="selectedEntry !== null">
-                <span
-                  v-if="selectedEntry.skipOrMoveReason"
-                  class="badge badge-soft badge-info badge-sm max-w-64"
-                  :title="selectedEntry.skipOrMoveReason"
-                >
-                  <span class="truncate">{{ selectedEntry.skipOrMoveReason }}</span>
-                </span>
+          <!-- Inspector Tabs -->
+          <div role="tablist" class="tabs tabs-box tabs-sm grid grid-cols-3 bg-base-100/60">
+            <button
+              type="button"
+              role="tab"
+              class="tab gap-1.5"
+              :class="{ 'tab-active': activeInspectorTab === 'music' }"
+              :aria-selected="activeInspectorTab === 'music'"
+              @click="activeInspectorTab = 'music'"
+            >
+              <span>Musik</span>
+              <span class="badge badge-xs badge-ghost font-mono tabular-nums">
+                {{ musicTracks.length }}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab gap-1.5"
+              :class="{ 'tab-active': activeInspectorTab === 'clip' }"
+              :aria-selected="activeInspectorTab === 'clip'"
+              @click="activeInspectorTab = 'clip'"
+            >
+              <span>Clip</span>
+              <span
+                v-if="selectedEntry !== null"
+                class="badge badge-xs badge-primary font-mono tabular-nums"
+              >
+                1
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab gap-1.5"
+              :class="{ 'tab-active': activeInspectorTab === 'alternatives' }"
+              :aria-selected="activeInspectorTab === 'alternatives'"
+              @click="activeInspectorTab = 'alternatives'"
+            >
+              <span class="truncate">Alternativen</span>
+              <span class="badge badge-xs badge-ghost font-mono tabular-nums">
+                {{ alternativeCandidates.length }}
+              </span>
+            </button>
+          </div>
 
-                <!-- J/L-Cut Quick-Editor für ausgewählten Clip -->
-                <div
-                  class="flex flex-wrap items-center gap-2 rounded-field border border-base-300 bg-base-100 px-2 py-1"
-                  role="group"
-                  aria-label="J/L-Cut Frames für ausgewählten Clip"
-                >
+          <!-- Tab Content: Musik -->
+          <div v-if="activeInspectorTab === 'music'" class="flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span
+                v-if="musicStatusBadge"
+                class="badge badge-sm tabular-nums"
+                :class="musicStatusBadge.badgeClass"
+              >
+                {{ musicStatusBadge.label }}
+              </span>
+              <button
+                type="button"
+                class="btn btn-xs btn-ghost text-primary"
+                @click="store.setActiveTab('rules')"
+              >
+                Regeln
+              </button>
+            </div>
+
+            <div
+              v-if="musicTracks.length === 0"
+              class="rounded-box border border-dashed border-base-content/15 bg-base-100/40 p-5 text-center"
+            >
+              <Music class="mx-auto mb-2 size-5 text-base-content/40" :stroke-width="1.75" />
+              <p class="text-xs text-base-content/70">Noch keine Musiktracks hinzugefügt.</p>
+              <button
+                type="button"
+                class="btn btn-xs btn-ghost mt-3 gap-1 border border-base-content/10"
+                :disabled="store.isBusy"
+                @click="handleAddMusic"
+              >
+                <Plus class="size-3.5" :stroke-width="1.75" />
+                Musik hinzufügen
+              </button>
+            </div>
+
+            <ul v-else class="flex flex-col gap-2" aria-label="Musik-Tracks">
+              <li
+                v-for="(track, index) in musicTracks"
+                :key="track.id"
+                class="flex flex-col gap-2 rounded-field border border-base-content/10 bg-base-100/60 p-2.5"
+              >
+                <div class="flex min-w-0 items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-1.5">
+                    <span class="font-mono text-xs text-base-content/60 tabular-nums">
+                      {{ index + 1 }}.
+                    </span>
+                    <span
+                      class="truncate text-xs font-medium text-base-content"
+                      :title="track.sourcePath"
+                    >
+                      {{ extractFileName(track.sourcePath) }}
+                    </span>
+                  </div>
+                  <span class="shrink-0 font-mono text-xs text-base-content/60 tabular-nums">
+                    {{ formatShortDuration(track.durationSecs) }}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
                   <label class="flex items-center gap-1.5 text-xs text-base-content/75">
-                    <span class="whitespace-nowrap">J-Cut (Fr.)</span>
+                    <span class="w-14 font-mono text-xs text-accent tabular-nums">
+                      {{ formatGainDb(track.gainDb) }}
+                    </span>
+                    <input
+                      type="number"
+                      :min="MIN_MUSIC_GAIN_DB"
+                      :max="MAX_MUSIC_GAIN_DB"
+                      step="0.5"
+                      class="input input-xs w-16 text-right font-mono tabular-nums"
+                      :value="track.gainDb"
+                      :disabled="store.isBusy"
+                      :aria-label="`Pegel in dB für ${extractFileName(track.sourcePath)}`"
+                      @change="onMusicGainInputChange(track.id, $event)"
+                    />
+                  </label>
+
+                  <div class="flex items-center gap-1">
+                    <div class="join">
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-square btn-ghost join-item border border-base-content/10"
+                        :disabled="index === 0 || store.isBusy"
+                        title="Track nach oben verschieben"
+                        :aria-label="`${extractFileName(track.sourcePath)} nach oben verschieben`"
+                        @click="handleMoveMusicTrack(index, -1)"
+                      >
+                        <ArrowUp class="size-3.5" :stroke-width="1.75" />
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-square btn-ghost join-item border border-base-content/10"
+                        :disabled="index === musicTracks.length - 1 || store.isBusy"
+                        title="Track nach unten verschieben"
+                        :aria-label="`${extractFileName(track.sourcePath)} nach unten verschieben`"
+                        @click="handleMoveMusicTrack(index, 1)"
+                      >
+                        <ArrowDown class="size-3.5" :stroke-width="1.75" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-square btn-ghost text-error"
+                      :disabled="store.isBusy"
+                      title="Track entfernen"
+                      :aria-label="`${extractFileName(track.sourcePath)} entfernen`"
+                      @click="handleRemoveMusicTrack(track.id)"
+                    >
+                      <Trash2 class="size-3.5" :stroke-width="1.75" />
+                    </button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Tab Content: Clip -->
+          <div v-else-if="activeInspectorTab === 'clip'" class="flex flex-col gap-3">
+            <template v-if="selectedEntry !== null">
+              <div
+                class="flex flex-col gap-2 rounded-field border border-base-content/10 bg-base-100/60 p-3"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p
+                      class="truncate text-sm font-semibold text-base-content"
+                      :title="selectedEntry.sourcePath"
+                    >
+                      {{ selectedClipName }}
+                    </p>
+                    <p class="font-mono text-xs text-base-content/60 tabular-nums">
+                      Clip #{{ (selectedEntryIndex ?? 0) + 1 }}
+                    </p>
+                  </div>
+                  <span
+                    v-if="isSelectedLocked"
+                    class="badge badge-soft badge-accent badge-sm shrink-0 gap-1"
+                  >
+                    <Lock class="size-3" :stroke-width="1.75" />
+                    Gesperrt
+                  </span>
+                </div>
+
+                <div v-if="selectedEntry.skipOrMoveReason" class="pt-0.5">
+                  <span
+                    class="badge badge-soft badge-info badge-sm max-w-full"
+                    :title="selectedEntry.skipOrMoveReason"
+                  >
+                    <span class="truncate">{{ selectedEntry.skipOrMoveReason }}</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- J/L-Cut Frame Inputs -->
+              <div
+                class="flex flex-col gap-2.5 rounded-field border border-base-content/10 bg-base-100/60 p-3"
+                role="group"
+                aria-label="J/L-Cut Frames für ausgewählten Clip"
+              >
+                <span class="text-xs font-semibold text-base-content/80">
+                  Audio-Überlappung (J/L-Cut)
+                </span>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                    <span>J-Cut (Frames)</span>
                     <input
                       type="number"
                       :min="MIN_JL_CUT_FRAMES"
                       :max="MAX_JL_CUT_FRAMES"
                       step="1"
-                      class="input input-sm w-16 text-right font-mono tabular-nums"
+                      class="input input-sm w-full text-right font-mono tabular-nums"
                       :value="selectedJCutFrames"
                       :disabled="store.isBusy"
                       aria-label="J-Cut Frames"
                       @change="onSelectedJCutChange"
                     />
                   </label>
-                  <label class="flex items-center gap-1.5 text-xs text-base-content/75">
-                    <span class="whitespace-nowrap">L-Cut (Fr.)</span>
+                  <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                    <span>L-Cut (Frames)</span>
                     <input
                       type="number"
                       :min="MIN_JL_CUT_FRAMES"
                       :max="MAX_JL_CUT_FRAMES"
                       step="1"
-                      class="input input-sm w-16 text-right font-mono tabular-nums"
+                      class="input input-sm w-full text-right font-mono tabular-nums"
                       :value="selectedLCutFrames"
                       :disabled="store.isBusy"
                       aria-label="L-Cut Frames"
@@ -1123,128 +1223,75 @@ onUnmounted(() => {
                     />
                   </label>
                 </div>
+              </div>
 
-                <!-- Ausgewählter Clip: Sperren, Alternativen, Entfernen -->
+              <!-- Clip Actions -->
+              <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  class="btn btn-sm"
-                  :class="isSelectedLocked ? 'btn-accent' : 'btn-outline'"
+                  class="btn btn-sm gap-1.5"
+                  :class="
+                    isSelectedLocked
+                      ? 'btn-accent glow-accent'
+                      : 'btn-ghost border border-base-content/15'
+                  "
                   :disabled="store.isBusy"
                   @click="handleToggleLockSelected"
                 >
+                  <Unlock v-if="isSelectedLocked" class="size-4" :stroke-width="1.75" />
+                  <Lock v-else class="size-4" :stroke-width="1.75" />
                   {{ isSelectedLocked ? 'Entsperren' : 'Sperren' }}
                 </button>
                 <button
                   type="button"
-                  class="btn btn-sm"
-                  :class="showAlternatives ? 'btn-secondary' : 'btn-outline'"
-                  :disabled="store.isBusy"
-                  :aria-pressed="showAlternatives"
-                  @click="showAlternatives = !showAlternatives"
-                >
-                  Alternativen
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline btn-error"
+                  class="btn btn-sm btn-outline btn-error gap-1.5"
                   :disabled="store.isBusy"
                   title="Ausgewählten Clip entfernen (Entf)"
                   @click="handleRemoveSelectedEntry"
                 >
+                  <Trash2 class="size-4" :stroke-width="1.75" />
                   Entfernen
                 </button>
-              </template>
+              </div>
+            </template>
 
-              <template v-else>
-                <span class="text-xs text-base-content/70">
-                  Clip in der Timeline anklicken zum Bearbeiten
-                </span>
-                <button
-                  v-if="showAlternatives"
-                  type="button"
-                  class="btn btn-sm btn-secondary"
-                  :disabled="store.isBusy"
-                  :aria-pressed="showAlternatives"
-                  @click="showAlternatives = !showAlternatives"
-                >
-                  Alternativen
-                </button>
-              </template>
+            <div
+              v-else
+              class="rounded-box border border-dashed border-base-content/15 bg-base-100/40 p-6 text-center"
+            >
+              <MousePointer2
+                class="mx-auto mb-2 size-5 text-base-content/40"
+                :stroke-width="1.75"
+              />
+              <p class="text-xs text-base-content/70">Clip in der Timeline anklicken</p>
             </div>
           </div>
 
-          <!-- Canvas + optionales Alternativen-Seitenpanel -->
-          <div class="flex flex-col gap-3 lg:flex-row">
-            <div class="min-w-0 flex-1">
-              <TimelineCanvas
-                :cut-plan="cutPlan"
-                :clips-by-id="clipsById"
-                :music-tracks="musicTracks"
-                :music-rules="musicRules"
-                :audio-peaks-by-id="store.audioPeaksById"
-                :current-time-secs="playbackState.currentTimeSecs"
-                :selected-entry-index="selectedEntryIndex"
-                :ducking-curve="duckingCurve"
-                :edit-mode="editMode"
-                :fps-num="fpsNum"
-                :fps-den="fpsDen"
-                @seek="handleSeek"
-                @select-entry="handleSelectEntry"
-                @request-peaks="handleRequestPeaks"
-                @trim-entry="handleTrimEntry"
-                @slip-entry="handleSlipEntry"
-                @reorder-entry="handleReorderEntry"
-                @adjust-jl-cut="handleAdjustJlCut"
-              />
+          <!-- Tab Content: Alternativen -->
+          <div v-else class="flex flex-col gap-2.5">
+            <div v-if="selectedEntry?.skipOrMoveReason" class="flex items-center">
+              <span
+                class="badge badge-soft badge-info badge-sm max-w-full"
+                :title="selectedEntry.skipOrMoveReason"
+              >
+                <span class="truncate">{{ selectedEntry.skipOrMoveReason }}</span>
+              </span>
             </div>
 
-            <!-- Alternativen & Clip-Einfügen Panel -->
-            <aside
-              v-if="showAlternatives"
-              class="flex w-full shrink-0 flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-3 lg:w-80"
-              aria-label="Alternativen und Clip einfügen"
+            <div
+              v-if="alternativeCandidates.length === 0"
+              class="rounded-box border border-dashed border-base-content/15 bg-base-100/40 p-6 text-center text-xs text-base-content/70"
             >
-              <div class="flex items-center justify-between gap-2 border-b border-base-300 pb-2">
-                <div>
-                  <h3 class="text-sm font-semibold text-base-content">
-                    Alternativen &amp; Einfügen
-                  </h3>
-                  <p class="text-xs text-base-content/70">
-                    {{ alternativeCandidates.length }} verfügbare Clips
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-square btn-ghost"
-                  aria-label="Alternativen schließen"
-                  @click="showAlternatives = false"
-                >
-                  ✕
-                </button>
-              </div>
+              Keine weiteren nicht-aussortierten Clips im Projekt verfügbar.
+            </div>
 
-              <div v-if="selectedEntry?.skipOrMoveReason" class="flex items-center">
-                <span
-                  class="badge badge-soft badge-info badge-sm max-w-full"
-                  :title="selectedEntry.skipOrMoveReason"
-                >
-                  <span class="truncate">{{ selectedEntry.skipOrMoveReason }}</span>
-                </span>
-              </div>
-
+            <div v-else class="flex flex-col gap-2">
               <div
-                v-if="alternativeCandidates.length === 0"
-                class="py-6 text-center text-xs text-base-content/70"
+                v-for="candidate in alternativeCandidates"
+                :key="candidate.clip.id"
+                class="flex flex-col gap-2 rounded-field border border-base-content/10 bg-base-100/60 p-2"
               >
-                Keine weiteren nicht-aussortierten Clips im Projekt verfügbar.
-              </div>
-
-              <div v-else class="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
-                <div
-                  v-for="candidate in alternativeCandidates"
-                  :key="candidate.clip.id"
-                  class="flex items-center gap-2 rounded-field border border-base-300 bg-base-200 p-2"
-                >
+                <div class="flex items-center gap-2">
                   <div class="h-10 w-16 shrink-0 overflow-hidden rounded-field bg-base-300">
                     <img
                       v-if="candidate.thumbnailUrl"
@@ -1261,8 +1308,11 @@ onUnmounted(() => {
                     >
                       {{ candidate.fileName }}
                     </p>
-                    <div class="mt-0.5 flex flex-wrap items-center gap-1">
-                      <span class="truncate text-[11px] text-base-content/70">
+                    <div class="mt-1 flex flex-wrap items-center gap-1">
+                      <span
+                        v-if="candidate.cameraLabel"
+                        class="truncate text-[11px] text-base-content/70"
+                      >
                         {{ candidate.cameraLabel }}
                       </span>
                       <span
@@ -1289,30 +1339,175 @@ onUnmounted(() => {
                       </span>
                     </div>
                   </div>
+                </div>
 
-                  <div class="flex shrink-0 flex-col gap-1">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-primary"
-                      :disabled="selectedEntryIndex === null || store.isBusy"
-                      @click="handleReplaceWithCandidate(candidate.clip)"
-                    >
-                      Tauschen
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline"
-                      :disabled="store.isBusy"
-                      @click="handleInsertCandidate(candidate.clip)"
-                    >
-                      Einfügen
-                    </button>
-                  </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-primary gap-1"
+                    :disabled="selectedEntryIndex === null || store.isBusy"
+                    @click="handleReplaceWithCandidate(candidate.clip)"
+                  >
+                    <RefreshCw class="size-3" :stroke-width="1.75" />
+                    Tauschen
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-ghost gap-1 border border-base-content/15"
+                    :disabled="store.isBusy"
+                    @click="handleInsertCandidate(candidate.clip)"
+                  >
+                    <Plus class="size-3" :stroke-width="1.75" />
+                    Einfügen
+                  </button>
                 </div>
               </div>
-            </aside>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Bottom Timeline Deck -->
+      <section class="glass-panel-strong flex shrink-0 flex-col gap-2 rounded-box p-2.5">
+        <!-- Edit-Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Left Global Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Undo / Redo -->
+            <div class="join">
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost join-item gap-1.5 border border-base-content/10"
+                :disabled="!history.canUndo || store.isBusy"
+                :title="undoTooltip"
+                aria-label="Rückgängig"
+                @click="history.undo()"
+              >
+                <Undo2 class="size-4" :stroke-width="1.75" />
+                <span class="hidden md:inline">Rückgängig</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost join-item gap-1.5 border border-base-content/10"
+                :disabled="!history.canRedo || store.isBusy"
+                :title="redoTooltip"
+                aria-label="Wiederholen"
+                @click="history.redo()"
+              >
+                <Redo2 class="size-4" :stroke-width="1.75" />
+                <span class="hidden md:inline">Wiederholen</span>
+              </button>
+            </div>
+
+            <!-- Edit-Modus -->
+            <div class="join" role="group" aria-label="Bearbeitungsmodus">
+              <button
+                type="button"
+                class="btn btn-sm join-item gap-1.5"
+                :class="
+                  editMode === 'select' ? 'btn-primary' : 'btn-ghost border border-base-content/10'
+                "
+                :aria-pressed="editMode === 'select'"
+                @click="editMode = 'select'"
+              >
+                <MousePointer2 class="size-3.5" :stroke-width="1.75" />
+                Auswahl
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm join-item gap-1.5"
+                :class="
+                  editMode === 'slip' ? 'btn-primary' : 'btn-ghost border border-base-content/10'
+                "
+                :aria-pressed="editMode === 'slip'"
+                @click="editMode = 'slip'"
+              >
+                <MoveHorizontal class="size-3.5" :stroke-width="1.75" />
+                Slip
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary gap-1.5"
+              :disabled="store.isBusy"
+              title="Ungesperrte Clips neu planen, gesperrte behalten"
+              @click="handleRecalculateCutPlan"
+            >
+              <Sparkles class="size-3.5" :stroke-width="1.75" />
+              Neu berechnen
+            </button>
+
+            <span class="hidden text-xs text-base-content/60 sm:inline">Alt = Einrasten aus</span>
+          </div>
+
+          <!-- Right Quick Selected-Clip Actions -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <template v-if="selectedEntry !== null">
+              <span
+                v-if="selectedClipName"
+                class="hidden max-w-44 truncate text-xs font-medium text-base-content/80 xl:inline"
+                :title="selectedEntry.sourcePath"
+              >
+                {{ selectedClipName }}
+              </span>
+              <button
+                type="button"
+                class="btn btn-sm gap-1.5"
+                :class="
+                  isSelectedLocked
+                    ? 'btn-accent glow-accent'
+                    : 'btn-ghost border border-base-content/10'
+                "
+                :disabled="store.isBusy"
+                :title="isSelectedLocked ? 'Clip entsperren' : 'Clip sperren'"
+                @click="handleToggleLockSelected"
+              >
+                <Unlock v-if="isSelectedLocked" class="size-3.5" :stroke-width="1.75" />
+                <Lock v-else class="size-3.5" :stroke-width="1.75" />
+                <span class="hidden sm:inline">
+                  {{ isSelectedLocked ? 'Entsperren' : 'Sperren' }}
+                </span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline btn-error gap-1.5"
+                :disabled="store.isBusy"
+                title="Ausgewählten Clip entfernen (Entf)"
+                @click="handleRemoveSelectedEntry"
+              >
+                <Trash2 class="size-3.5" :stroke-width="1.75" />
+                <span class="hidden sm:inline">Entfernen</span>
+              </button>
+            </template>
+
+            <span v-else class="text-xs text-base-content/60">
+              Clip in der Timeline anklicken
+            </span>
           </div>
         </div>
+
+        <!-- Full-Width TimelineCanvas -->
+        <TimelineCanvas
+          :cut-plan="cutPlan"
+          :clips-by-id="clipsById"
+          :music-tracks="musicTracks"
+          :music-rules="musicRules"
+          :audio-peaks-by-id="store.audioPeaksById"
+          :current-time-secs="playbackState.currentTimeSecs"
+          :selected-entry-index="selectedEntryIndex"
+          :ducking-curve="duckingCurve"
+          :edit-mode="editMode"
+          :fps-num="fpsNum"
+          :fps-den="fpsDen"
+          @seek="handleSeek"
+          @select-entry="handleSelectEntry"
+          @request-peaks="handleRequestPeaks"
+          @trim-entry="handleTrimEntry"
+          @slip-entry="handleSlipEntry"
+          @reorder-entry="handleReorderEntry"
+          @adjust-jl-cut="handleAdjustJlCut"
+        />
       </section>
     </template>
   </div>

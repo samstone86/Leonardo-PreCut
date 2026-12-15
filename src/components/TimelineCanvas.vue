@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Maximize2, ZoomIn, ZoomOut } from 'lucide-vue-next';
 import { rationalToFrames, secondsToFrames, snapTime, type SnapResult } from '@/services/snapping';
 import { toThumbnailUrl } from '@/services/tauri';
 import type {
@@ -2442,57 +2443,61 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5 rounded-box border border-base-300 bg-base-200 p-2 select-none">
+  <div
+    class="flex flex-col gap-1.5 rounded-box border border-base-content/10 bg-base-100/50 p-2 select-none"
+  >
     <!-- Top toolbar: timecode readout & compact zoom controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 px-1">
       <div class="flex items-center gap-2 text-xs text-base-content/80">
         <span class="font-mono font-semibold text-accent tabular-nums">{{ playheadLabel }}</span>
         <span class="text-base-content/40">/</span>
         <span class="font-mono tabular-nums text-base-content/70">{{ totalDurationLabel }}</span>
-        <span v-if="cutPlan" class="text-base-content/50">
+        <span v-if="cutPlan" class="text-base-content/50 tabular-nums">
           · {{ cutPlan.entries.length }} Clips
         </span>
       </div>
 
-      <div class="flex items-center gap-1">
-        <span class="mr-1 text-xs text-base-content/70">
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-base-content/70">
           Zoom
           <span class="font-mono tabular-nums text-base-content/90">{{ zoomReadoutLabel }}</span>
         </span>
-        <button
-          type="button"
-          class="btn btn-xs btn-ghost"
-          aria-label="Herauszoomen"
-          title="Herauszoomen"
-          @click="zoomOut"
-        >
-          -
-        </button>
-        <button
-          type="button"
-          class="btn btn-xs btn-outline"
-          aria-label="Timeline einpassen"
-          title="Gesamte Timeline einpassen"
-          @click="zoomToFit"
-        >
-          Einpassen
-        </button>
-        <button
-          type="button"
-          class="btn btn-xs btn-ghost"
-          aria-label="Hineinzoomen"
-          title="Hineinzoomen"
-          @click="zoomIn"
-        >
-          +
-        </button>
+        <div class="join">
+          <button
+            type="button"
+            class="btn btn-sm btn-square btn-ghost join-item border border-base-content/10"
+            aria-label="Herauszoomen"
+            title="Herauszoomen"
+            @click="zoomOut"
+          >
+            <ZoomOut class="size-4" :stroke-width="1.75" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-square btn-ghost join-item border border-base-content/10"
+            aria-label="Timeline einpassen"
+            title="Gesamte Timeline einpassen"
+            @click="zoomToFit"
+          >
+            <Maximize2 class="size-4" :stroke-width="1.75" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-square btn-ghost join-item border border-base-content/10"
+            aria-label="Hineinzoomen"
+            title="Hineinzoomen"
+            @click="zoomIn"
+          >
+            <ZoomIn class="size-4" :stroke-width="1.75" />
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Pure canvas timeline viewport -->
     <div
       ref="canvasWrapperRef"
-      class="relative w-full overflow-hidden rounded-field border border-base-300 bg-base-100"
+      class="relative w-full overflow-hidden rounded-field border border-base-content/10 bg-base-100"
       :style="{ height: `${CANVAS_HEIGHT}px` }"
     >
       <canvas

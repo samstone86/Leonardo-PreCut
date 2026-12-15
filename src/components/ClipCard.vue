@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { AlertTriangle, Check, Sparkles, Star, Volume2, X } from 'lucide-vue-next';
 import { toThumbnailUrl } from '@/services/tauri';
 import type { Clip, ClipDecision, RejectionReason } from '@/types/project';
 
@@ -123,7 +124,7 @@ const resolutionFpsLabel = computed(() => {
   } else if (longEdge >= 1280) {
     resLabel = '720p';
   } else if (meta.width > 0 && meta.height > 0) {
-    resLabel = `${meta.width}×${meta.height}`;
+    resLabel = `${meta.width}x${meta.height}`;
   } else {
     resLabel = 'Unbekannt';
   }
@@ -234,12 +235,12 @@ function decide(decision: ClipDecision): void {
 
 <template>
   <article
-    class="card card-border bg-base-200 overflow-hidden transition-colors"
+    class="card glass-panel overflow-hidden transition-all duration-200 hover:border-primary/40"
     :class="cardStateClass"
   >
     <!-- Hover-Scrubbing Thumbnail -->
     <figure
-      class="relative aspect-video w-full overflow-hidden bg-base-300 select-none"
+      class="relative aspect-video w-full select-none overflow-hidden bg-base-300/80"
       :class="{ 'opacity-65': clip.decision === 'rejected' }"
       @mousemove="handleThumbnailMouseMove"
       @mouseleave="handleThumbnailMouseLeave"
@@ -249,14 +250,15 @@ function decide(decision: ClipDecision): void {
         :src="currentThumbUrl"
         :alt="`Vorschau für ${fileName}`"
         class="h-full w-full"
-        :class="isPortrait ? 'object-contain bg-neutral' : 'object-cover'"
+        :class="isPortrait ? 'bg-neutral object-contain' : 'object-cover'"
         loading="lazy"
         draggable="false"
       />
       <div
         v-else
-        class="flex h-full w-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-base-content/70"
+        class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-4 text-center text-xs text-base-content/75"
       >
+        <AlertTriangle v-if="clip.probeError" class="h-5 w-5 text-warning" :stroke-width="1.75" />
         <span class="font-medium">
           {{
             clip.probeError
@@ -270,25 +272,31 @@ function decide(decision: ClipDecision): void {
 
       <!-- Status-Badge (Favorit / Aussortiert) -->
       <div class="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1">
-        <span v-if="clip.decision === 'favorite'" class="badge badge-warning badge-xs font-medium">
-          Favorit
+        <span
+          v-if="clip.decision === 'favorite'"
+          class="badge badge-warning badge-xs gap-1 font-medium shadow-sm"
+        >
+          <Star class="h-3 w-3" :stroke-width="1.75" />
+          <span>Favorit</span>
         </span>
         <span
           v-else-if="clip.decision === 'rejected'"
-          class="badge badge-error badge-xs font-medium"
+          class="badge badge-error badge-xs gap-1 font-medium shadow-sm"
         >
-          Aussortiert
+          <X class="h-3 w-3" :stroke-width="1.75" />
+          <span>Aussortiert</span>
         </span>
       </div>
 
       <!-- Score-Badge -->
       <div v-if="scoreInfo" class="absolute top-2 right-2">
         <span
-          class="badge badge-xs font-medium"
+          class="badge badge-xs gap-1 font-medium shadow-sm"
           :class="scoreInfo.colorClass"
           :title="scoreInfo.tooltip"
         >
-          {{ scoreInfo.label }}
+          <Sparkles class="h-3 w-3" :stroke-width="1.75" />
+          <span>{{ scoreInfo.label }}</span>
         </span>
       </div>
 
@@ -298,13 +306,13 @@ function decide(decision: ClipDecision): void {
         class="pointer-events-none absolute right-2"
         :class="thumbUrls.length > 1 ? 'bottom-3.5' : 'bottom-2'"
       >
-        <span class="badge badge-neutral badge-xs font-mono">{{ durationLabel }}</span>
+        <span class="badge badge-neutral badge-xs font-mono shadow-sm">{{ durationLabel }}</span>
       </div>
 
       <!-- Scrub-Indikatorleiste -->
       <div
         v-if="thumbUrls.length > 1"
-        class="pointer-events-none absolute inset-x-0 bottom-0 flex gap-1 bg-gradient-to-t from-base-300/80 to-transparent px-2 pt-3 pb-1.5"
+        class="pointer-events-none absolute inset-x-0 bottom-0 flex gap-1 bg-gradient-to-t from-base-300/90 to-transparent px-2 pt-3 pb-1.5"
         aria-hidden="true"
       >
         <span
@@ -317,16 +325,16 @@ function decide(decision: ClipDecision): void {
     </figure>
 
     <!-- Karteninhalt -->
-    <div class="card-body gap-2.5 p-4">
+    <div class="card-body gap-2.5 p-3.5">
       <!-- Dateiname & Metadatenzeile -->
       <div class="min-w-0 space-y-0.5">
-        <h3 class="truncate text-sm font-semibold" :title="clip.sourcePath">
+        <h3 class="truncate text-sm font-semibold text-base-content" :title="clip.sourcePath">
           {{ fileName }}
         </h3>
-        <p v-if="metadataLine" class="truncate text-xs text-base-content/70" :title="metadataLine">
+        <p v-if="metadataLine" class="truncate text-xs text-base-content/75" :title="metadataLine">
           {{ metadataLine }}
         </p>
-        <p v-else class="text-xs text-base-content/70">Keine Aufnahmedaten vorhanden</p>
+        <p v-else class="text-xs text-base-content/75">Keine Aufnahmedaten vorhanden</p>
       </div>
 
       <!-- Technische Badges -->
@@ -350,17 +358,19 @@ function decide(decision: ClipDecision): void {
         </span>
         <span
           v-if="hasSpeech"
-          class="badge badge-soft badge-info badge-xs"
+          class="badge badge-soft badge-info badge-xs gap-1"
           title="Erkannter Originalton bzw. Sprache – wird beim Schnitt bevorzugt erhalten"
         >
-          O-Ton / Sprache
+          <Volume2 class="h-3 w-3 shrink-0" :stroke-width="1.75" />
+          <span>O-Ton / Sprache</span>
         </span>
         <span
           v-if="hasEndClick"
-          class="badge badge-soft badge-warning badge-xs"
+          class="badge badge-soft badge-warning badge-xs gap-1"
           title="Auffälliges Klick- oder Bediengeräusch am Clipende erkannt (wird ggf. gekürzt)"
         >
-          End-Klick
+          <AlertTriangle class="h-3 w-3 shrink-0" :stroke-width="1.75" />
+          <span>End-Klick</span>
         </span>
       </div>
 
@@ -372,17 +382,19 @@ function decide(decision: ClipDecision): void {
         <span
           v-for="(badge, idx) in rejectionBadges"
           :key="`${badge.reason}-${idx}`"
-          class="badge badge-soft badge-error badge-xs"
+          class="badge badge-soft badge-error badge-xs gap-1"
           :title="badge.tooltip"
         >
-          {{ badge.label }}
+          <AlertTriangle class="h-3 w-3 shrink-0" :stroke-width="1.75" />
+          <span>{{ badge.label }}</span>
         </span>
         <span
           v-if="clip.probeError"
-          class="badge badge-outline badge-error badge-xs max-w-full truncate"
+          class="badge badge-outline badge-error badge-xs max-w-full gap-1 truncate"
           :title="clip.probeError"
         >
-          {{ clip.probeError }}
+          <AlertTriangle class="h-3 w-3 shrink-0" :stroke-width="1.75" />
+          <span class="truncate">{{ clip.probeError }}</span>
         </span>
       </div>
 
@@ -390,30 +402,33 @@ function decide(decision: ClipDecision): void {
       <div class="card-actions mt-auto justify-end gap-1.5 pt-1">
         <button
           type="button"
-          class="btn btn-xs"
+          class="btn btn-xs gap-1"
           :class="clip.decision === 'favorite' ? 'btn-warning' : 'btn-soft'"
           :disabled="disabled || clip.decision === 'favorite'"
           @click="decide('favorite')"
         >
-          Favorit
+          <Star class="h-3.5 w-3.5" :stroke-width="1.75" />
+          <span>Favorit</span>
         </button>
         <button
           type="button"
-          class="btn btn-xs"
+          class="btn btn-xs gap-1"
           :class="clip.decision === 'keep' ? 'btn-success' : 'btn-soft'"
           :disabled="disabled || clip.decision === 'keep'"
           @click="decide('keep')"
         >
-          {{ clip.decision === 'rejected' ? 'Wieder aufnehmen' : 'Behalten' }}
+          <Check class="h-3.5 w-3.5" :stroke-width="1.75" />
+          <span>{{ clip.decision === 'rejected' ? 'Wieder aufnehmen' : 'Behalten' }}</span>
         </button>
         <button
           type="button"
-          class="btn btn-xs"
+          class="btn btn-xs gap-1"
           :class="clip.decision === 'rejected' ? 'btn-error' : 'btn-soft'"
           :disabled="disabled || clip.decision === 'rejected'"
           @click="decide('rejected')"
         >
-          Aussortieren
+          <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+          <span>Aussortieren</span>
         </button>
       </div>
     </div>

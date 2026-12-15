@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { ArrowLeftRight, Check, Clock, RotateCcw, Sparkles } from 'lucide-vue-next';
 import { toThumbnailUrl } from '@/services/tauri';
 import { formatOffsetSecs, normalizeCameraKey, useProjectStore } from '@/stores/projectStore';
 import type { CameraGroupSummary, CameraOffset, Clip } from '@/types/project';
@@ -18,8 +19,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat('de-DE', {
   timeStyle: 'medium',
 });
 
-const isExpanded = ref(false);
-const hasUserToggled = ref(false);
 const isPairSyncOpen = ref(false);
 const isSaving = ref(false);
 
@@ -93,12 +92,6 @@ watch(
   summaries,
   (list) => {
     syncDraftsFromSummaries(list);
-    if (!hasUserToggled.value) {
-      const hasSuggestion = list.some(
-        (item) => item.suggestedOffsetSecs !== null && item.suggestedOffsetSecs !== 0,
-      );
-      isExpanded.value = list.length >= 2 && hasSuggestion;
-    }
   },
   { immediate: true },
 );
@@ -129,11 +122,6 @@ function getDraft(cameraKey: string): DraftOffset {
 
 function getDraftOffsetSecs(cameraKey: string): number {
   return draftToSeconds(drafts.value[cameraKey]);
-}
-
-function toggleExpanded(): void {
-  hasUserToggled.value = true;
-  isExpanded.value = !isExpanded.value;
 }
 
 function toggleSign(cameraKey: string): void {
@@ -335,335 +323,322 @@ function applyPairSyncOffset(): void {
 </script>
 
 <template>
-  <section class="card card-border bg-base-200" aria-label="Kamera-Zeitversatz">
-    <div class="card-body gap-4 p-4">
-      <!-- Einklappbare Kopfzeile -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 text-left"
-          :aria-expanded="isExpanded"
-          @click="toggleExpanded"
-        >
-          <span class="text-sm font-semibold">Kamera-Zeitversatz &amp; Synchronisation</span>
-          <span class="badge badge-sm badge-soft">
-            {{ summaries.length }} {{ summaries.length === 1 ? 'Kamera' : 'Kameras' }}
+  <section class="space-y-4" aria-label="Kamera-Zeitversatz">
+    <!-- Status-Badges -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="badge badge-sm badge-soft">
+        {{ summaries.length }} {{ summaries.length === 1 ? 'Kamera' : 'Kameras' }}
+      </span>
+      <span v-if="activeOffsetCount > 0" class="badge badge-sm badge-primary badge-soft">
+        {{ activeOffsetCount }} {{ activeOffsetCount === 1 ? 'Versatz' : 'Versätze' }} aktiv
+      </span>
+      <span v-if="pendingSuggestionCount > 0" class="badge badge-sm badge-warning badge-soft gap-1">
+        <Sparkles class="h-3 w-3" :stroke-width="1.75" />
+        <span>Vorschlag verfügbar</span>
+      </span>
+      <span v-if="isDirty" class="badge badge-sm badge-warning">Ungespeichert</span>
+    </div>
+
+    <p class="text-xs leading-relaxed text-base-content/75">
+      Korrigieren Sie Uhrzeit- oder Zeitzonenabweichungen einzelner Kameras. Positive Werte
+      verschieben die Aufnahmezeit nach vorne, negative Werte nach hinten.
+    </p>
+
+    <!-- Kameraliste (kompakt für den Glass-Drawer) -->
+    <div v-if="summaries.length > 0" class="space-y-3">
+      <div
+        v-for="summary in summaries"
+        :key="summary.cameraKey"
+        class="space-y-2.5 rounded-box border border-base-content/10 bg-base-100/40 p-3"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="truncate text-sm font-semibold text-base-content">
+              {{ summary.cameraKey }}
+            </h3>
+            <p class="flex items-center gap-1 text-xs text-base-content/75">
+              <Clock class="h-3 w-3 shrink-0 text-base-content/60" :stroke-width="1.75" />
+              <span class="truncate">{{ formatDateRange(summary) }}</span>
+            </p>
+          </div>
+          <span class="badge badge-xs badge-soft shrink-0 font-mono tabular-nums">
+            {{ summary.clipCount }} {{ summary.clipCount === 1 ? 'Clip' : 'Clips' }}
           </span>
-          <span v-if="activeOffsetCount > 0" class="badge badge-sm badge-primary badge-soft">
-            {{ activeOffsetCount }} {{ activeOffsetCount === 1 ? 'Versatz' : 'Versätze' }} aktiv
-          </span>
-          <span v-if="pendingSuggestionCount > 0" class="badge badge-sm badge-warning badge-soft">
-            Vorschlag verfügbar
-          </span>
-          <span v-if="isDirty" class="badge badge-sm badge-warning">Ungespeichert</span>
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-xs btn-ghost shrink-0"
-          :aria-expanded="isExpanded"
-          @click="toggleExpanded"
-        >
-          {{ isExpanded ? 'Zuklappen' : 'Aufklappen' }}
-        </button>
-      </div>
-
-      <!-- Inhalt -->
-      <div v-if="isExpanded" class="space-y-4 border-t border-base-300 pt-4">
-        <p class="text-xs leading-relaxed text-base-content/70">
-          Korrigieren Sie Uhrzeit- oder Zeitzonenabweichungen einzelner Kameras. Positive Werte
-          verschieben die Aufnahmezeit nach vorne, negative Werte nach hinten.
-        </p>
-
-        <!-- Kameratabelle -->
-        <div v-if="summaries.length > 0" class="overflow-x-auto">
-          <table class="table table-sm">
-            <thead>
-              <tr>
-                <th>Kamera</th>
-                <th class="text-right">Clips</th>
-                <th>Original-Zeitraum</th>
-                <th>Zeitversatz (±HH:MM:SS)</th>
-                <th>Vollstunden-Vorschlag</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="summary in summaries" :key="summary.cameraKey">
-                <td class="font-medium">{{ summary.cameraKey }}</td>
-                <td class="text-right font-mono tabular-nums">{{ summary.clipCount }}</td>
-                <td class="text-xs text-base-content/70">
-                  {{ formatDateRange(summary) }}
-                </td>
-                <td>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <div class="join items-center">
-                      <button
-                        type="button"
-                        class="btn btn-xs join-item w-8 font-mono"
-                        :class="getDraft(summary.cameraKey).negative ? 'btn-warning' : 'btn-soft'"
-                        :aria-label="`Vorzeichen für ${summary.cameraKey} umschalten`"
-                        :disabled="store.isBusy || isSaving"
-                        @click="toggleSign(summary.cameraKey)"
-                      >
-                        {{ getDraft(summary.cameraKey).negative ? '-' : '+' }}
-                      </button>
-                      <input
-                        type="number"
-                        min="0"
-                        max="99"
-                        step="1"
-                        class="input input-xs join-item w-14 text-center font-mono tabular-nums"
-                        :value="getDraft(summary.cameraKey).hours"
-                        :aria-label="`Stunden für ${summary.cameraKey}`"
-                        :disabled="store.isBusy || isSaving"
-                        @input="updateHours(summary.cameraKey, $event)"
-                      />
-                      <span class="px-0.5 font-mono text-xs text-base-content/60">:</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="59"
-                        step="1"
-                        class="input input-xs join-item w-14 text-center font-mono tabular-nums"
-                        :value="getDraft(summary.cameraKey).minutes"
-                        :aria-label="`Minuten für ${summary.cameraKey}`"
-                        :disabled="store.isBusy || isSaving"
-                        @input="updateMinutes(summary.cameraKey, $event)"
-                      />
-                      <span class="px-0.5 font-mono text-xs text-base-content/60">:</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="59"
-                        step="1"
-                        class="input input-xs join-item w-14 text-center font-mono tabular-nums"
-                        :value="getDraft(summary.cameraKey).seconds"
-                        :aria-label="`Sekunden für ${summary.cameraKey}`"
-                        :disabled="store.isBusy || isSaving"
-                        @input="updateSeconds(summary.cameraKey, $event)"
-                      />
-                    </div>
-
-                    <button
-                      v-if="getDraftOffsetSecs(summary.cameraKey) !== 0"
-                      type="button"
-                      class="btn btn-xs btn-ghost font-mono"
-                      title="Zeitversatz auf 0 zurücksetzen"
-                      :disabled="store.isBusy || isSaving"
-                      @click="resetCameraDraft(summary.cameraKey)"
-                    >
-                      0
-                    </button>
-                  </div>
-                </td>
-                <td>
-                  <div
-                    v-if="summary.suggestedOffsetSecs !== null && summary.suggestedOffsetSecs !== 0"
-                    class="flex flex-wrap items-center gap-2"
-                  >
-                    <span class="badge badge-xs badge-warning badge-soft font-mono">
-                      {{ formatOffsetSecs(summary.suggestedOffsetSecs) }}
-                    </span>
-                    <button
-                      v-if="getDraftOffsetSecs(summary.cameraKey) !== summary.suggestedOffsetSecs"
-                      type="button"
-                      class="btn btn-xs btn-secondary"
-                      :disabled="store.isBusy || isSaving"
-                      @click="setDraftOffsetSecs(summary.cameraKey, summary.suggestedOffsetSecs)"
-                    >
-                      Vorschlag {{ formatOffsetSecs(summary.suggestedOffsetSecs) }} übernehmen
-                    </button>
-                    <span v-else class="badge badge-xs badge-success badge-soft">Übernommen</span>
-                  </div>
-                  <span v-else class="text-xs text-base-content/50">–</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
         </div>
 
-        <p v-else class="text-xs leading-relaxed text-base-content/70">
-          Noch keine Kameragruppen verfügbar. Im Desktop-Modus werden Kameras automatisch nach ihren
-          Metadaten gruppiert.
-        </p>
-
-        <!-- "2 Clips gleichzeitig"-Abgleich (Pair Sync) -->
-        <div
-          v-if="canPairSync"
-          class="rounded-box border border-base-300 bg-base-100/60 p-3 space-y-3"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="min-w-0">
-              <h3 class="text-sm font-semibold">„2 Clips gleichzeitig“-Abgleich</h3>
-              <p class="text-xs leading-relaxed text-base-content/70">
-                Wählen Sie zwei gleichzeitig aufgenommene Clips verschiedener Kameras, um den
-                exakten Zeitversatz automatisch zu berechnen.
-              </p>
-            </div>
+        <!-- Zeitversatz-Eingabe (+/- HH:MM:SS) -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="join items-center">
             <button
               type="button"
-              class="btn btn-xs btn-outline shrink-0"
-              :aria-expanded="isPairSyncOpen"
-              @click="isPairSyncOpen = !isPairSyncOpen"
+              class="btn btn-xs join-item w-8 font-mono"
+              :class="getDraft(summary.cameraKey).negative ? 'btn-warning' : 'btn-soft'"
+              :aria-label="`Vorzeichen für ${summary.cameraKey} umschalten`"
+              :disabled="store.isBusy || isSaving"
+              @click="toggleSign(summary.cameraKey)"
             >
-              {{ isPairSyncOpen ? 'Abgleich ausblenden' : 'Clip-Paar vergleichen' }}
+              {{ getDraft(summary.cameraKey).negative ? '-' : '+' }}
             </button>
+            <input
+              type="number"
+              min="0"
+              max="99"
+              step="1"
+              class="input input-xs join-item w-14 text-center font-mono tabular-nums"
+              :value="getDraft(summary.cameraKey).hours"
+              :aria-label="`Stunden für ${summary.cameraKey}`"
+              :disabled="store.isBusy || isSaving"
+              @input="updateHours(summary.cameraKey, $event)"
+            />
+            <span class="px-0.5 font-mono text-xs text-base-content/60">:</span>
+            <input
+              type="number"
+              min="0"
+              max="59"
+              step="1"
+              class="input input-xs join-item w-14 text-center font-mono tabular-nums"
+              :value="getDraft(summary.cameraKey).minutes"
+              :aria-label="`Minuten für ${summary.cameraKey}`"
+              :disabled="store.isBusy || isSaving"
+              @input="updateMinutes(summary.cameraKey, $event)"
+            />
+            <span class="px-0.5 font-mono text-xs text-base-content/60">:</span>
+            <input
+              type="number"
+              min="0"
+              max="59"
+              step="1"
+              class="input input-xs join-item w-14 text-center font-mono tabular-nums"
+              :value="getDraft(summary.cameraKey).seconds"
+              :aria-label="`Sekunden für ${summary.cameraKey}`"
+              :disabled="store.isBusy || isSaving"
+              @click.stop
+              @input="updateSeconds(summary.cameraKey, $event)"
+            />
           </div>
 
-          <div v-if="isPairSyncOpen" class="space-y-4 border-t border-base-300 pt-3">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <!-- Referenz-Clip (Kamera A) -->
-              <fieldset class="fieldset min-w-0 gap-2">
-                <legend class="fieldset-legend text-xs">Referenz-Clip (Kamera A)</legend>
-                <select
-                  v-model="refClipId"
-                  class="select select-sm w-full"
-                  aria-label="Referenz-Clip auswählen"
-                >
-                  <option value="">Referenz-Clip wählen…</option>
-                  <option v-for="clip in timestampedClips" :key="clip.id" :value="clip.id">
-                    {{ getClipOptionLabel(clip) }}
-                  </option>
-                </select>
-
-                <div
-                  v-if="refClip && refClipTimestamps"
-                  class="rounded-box border border-base-300 bg-base-200 p-3 space-y-2"
-                >
-                  <div class="aspect-video w-full overflow-hidden rounded-field bg-base-300">
-                    <img
-                      v-if="getClipThumbUrl(refClip)"
-                      :src="getClipThumbUrl(refClip)"
-                      :alt="`Vorschau für ${getClipFileName(refClip)}`"
-                      class="h-full w-full object-cover"
-                    />
-                    <div
-                      v-else
-                      class="flex h-full w-full items-center justify-center text-xs text-base-content/50"
-                    >
-                      Keine Vorschau verfügbar
-                    </div>
-                  </div>
-                  <div class="min-w-0 space-y-1 text-xs">
-                    <p class="truncate font-semibold">{{ refCameraKey }}</p>
-                    <p class="text-base-content/70">
-                      Original: {{ formatTimestampMs(refClipTimestamps.rawMs) }}
-                    </p>
-                    <p class="flex flex-wrap items-center gap-1.5">
-                      <span
-                        >Korrigiert: {{ formatTimestampMs(refClipTimestamps.effectiveMs) }}</span
-                      >
-                      <span
-                        v-if="refClipTimestamps.offsetSecs !== 0"
-                        class="badge badge-xs badge-primary badge-soft font-mono"
-                      >
-                        {{ formatOffsetSecs(refClipTimestamps.offsetSecs) }}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </fieldset>
-
-              <!-- Ziel-Clip (Kamera B) -->
-              <fieldset class="fieldset min-w-0 gap-2">
-                <legend class="fieldset-legend text-xs">Ziel-Clip (Kamera B)</legend>
-                <select
-                  v-model="targetClipId"
-                  class="select select-sm w-full"
-                  aria-label="Ziel-Clip auswählen"
-                >
-                  <option value="">Ziel-Clip wählen…</option>
-                  <option v-for="clip in targetClipOptions" :key="clip.id" :value="clip.id">
-                    {{ getClipOptionLabel(clip) }}
-                  </option>
-                </select>
-
-                <div
-                  v-if="targetClip && targetClipTimestamps"
-                  class="rounded-box border border-base-300 bg-base-200 p-3 space-y-2"
-                >
-                  <div class="aspect-video w-full overflow-hidden rounded-field bg-base-300">
-                    <img
-                      v-if="getClipThumbUrl(targetClip)"
-                      :src="getClipThumbUrl(targetClip)"
-                      :alt="`Vorschau für ${getClipFileName(targetClip)}`"
-                      class="h-full w-full object-cover"
-                    />
-                    <div
-                      v-else
-                      class="flex h-full w-full items-center justify-center text-xs text-base-content/50"
-                    >
-                      Keine Vorschau verfügbar
-                    </div>
-                  </div>
-                  <div class="min-w-0 space-y-1 text-xs">
-                    <p class="truncate font-semibold">{{ targetCameraKey }}</p>
-                    <p class="text-base-content/70">
-                      Original: {{ formatTimestampMs(targetClipTimestamps.rawMs) }}
-                    </p>
-                    <p class="flex flex-wrap items-center gap-1.5">
-                      <span>
-                        Korrigiert: {{ formatTimestampMs(targetClipTimestamps.effectiveMs) }}
-                      </span>
-                      <span
-                        v-if="targetClipTimestamps.offsetSecs !== 0"
-                        class="badge badge-xs badge-primary badge-soft font-mono"
-                      >
-                        {{ formatOffsetSecs(targetClipTimestamps.offsetSecs) }}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </fieldset>
-            </div>
-
-            <!-- Live-Berechnung & Übernehmen -->
-            <div
-              v-if="calculatedPairOffsetSecs !== null && targetCameraKey"
-              class="flex flex-wrap items-center justify-between gap-3 rounded-box border border-base-300 bg-base-200 px-3 py-2.5"
-            >
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="text-base-content/70">Berechneter Versatz für</span>
-                <span class="font-semibold">{{ targetCameraKey }}:</span>
-                <span class="badge badge-sm badge-info badge-soft font-mono">
-                  {{ formatOffsetSecs(calculatedPairOffsetSecs) }}
-                </span>
-              </div>
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                :disabled="store.isBusy || isSaving"
-                @click="applyPairSyncOffset"
-              >
-                Offset für {{ targetCameraKey }} übernehmen
-              </button>
-            </div>
-          </div>
+          <button
+            v-if="getDraftOffsetSecs(summary.cameraKey) !== 0"
+            type="button"
+            class="btn btn-xs btn-ghost gap-1"
+            title="Zeitversatz auf 0 zurücksetzen"
+            :disabled="store.isBusy || isSaving"
+            @click="resetCameraDraft(summary.cameraKey)"
+          >
+            <RotateCcw class="h-3.5 w-3.5" :stroke-width="1.75" />
+            <span>0</span>
+          </button>
         </div>
 
-        <!-- Fußzeile mit Aktionen -->
+        <!-- Vollstunden-Vorschlag -->
         <div
-          v-if="summaries.length > 0"
-          class="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 pt-3"
+          v-if="summary.suggestedOffsetSecs !== null && summary.suggestedOffsetSecs !== 0"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-base-content/10 pt-2"
         >
+          <span class="badge badge-xs badge-warning badge-soft gap-1 font-mono">
+            <Sparkles class="h-3 w-3" :stroke-width="1.75" />
+            <span>Vorschlag: {{ formatOffsetSecs(summary.suggestedOffsetSecs) }}</span>
+          </span>
           <button
+            v-if="getDraftOffsetSecs(summary.cameraKey) !== summary.suggestedOffsetSecs"
             type="button"
-            class="btn btn-sm btn-ghost"
-            :disabled="!isDirty || store.isBusy || isSaving"
-            @click="resetAllDrafts"
+            class="btn btn-xs btn-secondary"
+            :disabled="store.isBusy || isSaving"
+            @click="setDraftOffsetSecs(summary.cameraKey, summary.suggestedOffsetSecs)"
           >
-            Zurücksetzen
+            Übernehmen
           </button>
+          <span v-else class="badge badge-xs badge-success badge-soft gap-1">
+            <Check class="h-3 w-3" :stroke-width="1.75" />
+            <span>Übernommen</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <p v-else class="text-xs leading-relaxed text-base-content/75">
+      Noch keine Kameragruppen verfügbar. Im Desktop-Modus werden Kameras automatisch nach ihren
+      Metadaten gruppiert.
+    </p>
+
+    <!-- "2 Clips gleichzeitig"-Abgleich (Pair Sync) -->
+    <div
+      v-if="canPairSync"
+      class="space-y-3 rounded-box border border-base-content/10 bg-base-100/40 p-3"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+            <ArrowLeftRight class="h-4 w-4 text-secondary shrink-0" :stroke-width="1.75" />
+            <span>„2 Clips gleichzeitig“-Abgleich</span>
+          </h3>
+          <p class="text-xs leading-relaxed text-base-content/75">
+            Wählen Sie zwei gleichzeitig aufgenommene Clips verschiedener Kameras für den exakten
+            Zeitversatz.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-xs btn-outline shrink-0"
+          :aria-expanded="isPairSyncOpen"
+          @click="isPairSyncOpen = !isPairSyncOpen"
+        >
+          {{ isPairSyncOpen ? 'Ausblenden' : 'Vergleichen' }}
+        </button>
+      </div>
+
+      <div v-if="isPairSyncOpen" class="space-y-3 border-t border-base-content/10 pt-3">
+        <div class="grid grid-cols-1 gap-3">
+          <!-- Referenz-Clip (Kamera A) -->
+          <fieldset class="fieldset min-w-0 gap-2">
+            <legend class="fieldset-legend text-xs">Referenz-Clip (Kamera A)</legend>
+            <select
+              v-model="refClipId"
+              class="select select-sm w-full"
+              aria-label="Referenz-Clip auswählen"
+            >
+              <option value="">Referenz-Clip wählen…</option>
+              <option v-for="clip in timestampedClips" :key="clip.id" :value="clip.id">
+                {{ getClipOptionLabel(clip) }}
+              </option>
+            </select>
+
+            <div
+              v-if="refClip && refClipTimestamps"
+              class="space-y-2 rounded-box border border-base-content/10 bg-base-200/60 p-2.5"
+            >
+              <div class="aspect-video w-full overflow-hidden rounded-field bg-base-300">
+                <img
+                  v-if="getClipThumbUrl(refClip)"
+                  :src="getClipThumbUrl(refClip)"
+                  :alt="`Vorschau für ${getClipFileName(refClip)}`"
+                  class="h-full w-full object-cover"
+                />
+                <div
+                  v-else
+                  class="flex h-full w-full items-center justify-center text-xs text-base-content/50"
+                >
+                  Keine Vorschau verfügbar
+                </div>
+              </div>
+              <div class="min-w-0 space-y-1 text-xs">
+                <p class="truncate font-semibold">{{ refCameraKey }}</p>
+                <p class="text-base-content/75">
+                  Original: {{ formatTimestampMs(refClipTimestamps.rawMs) }}
+                </p>
+                <p class="flex flex-wrap items-center gap-1.5">
+                  <span>Korrigiert: {{ formatTimestampMs(refClipTimestamps.effectiveMs) }}</span>
+                  <span
+                    v-if="refClipTimestamps.offsetSecs !== 0"
+                    class="badge badge-xs badge-primary badge-soft font-mono"
+                  >
+                    {{ formatOffsetSecs(refClipTimestamps.offsetSecs) }}
+                  </span>
+                </p>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Ziel-Clip (Kamera B) -->
+          <fieldset class="fieldset min-w-0 gap-2">
+            <legend class="fieldset-legend text-xs">Ziel-Clip (Kamera B)</legend>
+            <select
+              v-model="targetClipId"
+              class="select select-sm w-full"
+              aria-label="Ziel-Clip auswählen"
+            >
+              <option value="">Ziel-Clip wählen…</option>
+              <option v-for="clip in targetClipOptions" :key="clip.id" :value="clip.id">
+                {{ getClipOptionLabel(clip) }}
+              </option>
+            </select>
+
+            <div
+              v-if="targetClip && targetClipTimestamps"
+              class="space-y-2 rounded-box border border-base-content/10 bg-base-200/60 p-2.5"
+            >
+              <div class="aspect-video w-full overflow-hidden rounded-field bg-base-300">
+                <img
+                  v-if="getClipThumbUrl(targetClip)"
+                  :src="getClipThumbUrl(targetClip)"
+                  :alt="`Vorschau für ${getClipFileName(targetClip)}`"
+                  class="h-full w-full object-cover"
+                />
+                <div
+                  v-else
+                  class="flex h-full w-full items-center justify-center text-xs text-base-content/50"
+                >
+                  Keine Vorschau verfügbar
+                </div>
+              </div>
+              <div class="min-w-0 space-y-1 text-xs">
+                <p class="truncate font-semibold">{{ targetCameraKey }}</p>
+                <p class="text-base-content/75">
+                  Original: {{ formatTimestampMs(targetClipTimestamps.rawMs) }}
+                </p>
+                <p class="flex flex-wrap items-center gap-1.5">
+                  <span>Korrigiert: {{ formatTimestampMs(targetClipTimestamps.effectiveMs) }}</span>
+                  <span
+                    v-if="targetClipTimestamps.offsetSecs !== 0"
+                    class="badge badge-xs badge-primary badge-soft font-mono"
+                  >
+                    {{ formatOffsetSecs(targetClipTimestamps.offsetSecs) }}
+                  </span>
+                </p>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- Live-Berechnung & Übernehmen -->
+        <div
+          v-if="calculatedPairOffsetSecs !== null && targetCameraKey"
+          class="space-y-2 rounded-box border border-primary/25 bg-base-200/70 p-2.5"
+        >
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-base-content/75">Berechneter Versatz für</span>
+            <span class="font-semibold">{{ targetCameraKey }}:</span>
+            <span class="badge badge-sm badge-info badge-soft font-mono">
+              {{ formatOffsetSecs(calculatedPairOffsetSecs) }}
+            </span>
+          </div>
           <button
             type="button"
-            class="btn btn-sm btn-primary"
-            :disabled="!isDirty || store.isBusy || isSaving"
-            @click="saveOffsets"
+            class="btn btn-xs btn-secondary w-full"
+            :disabled="store.isBusy || isSaving"
+            @click="applyPairSyncOffset"
           >
-            {{ isSaving ? 'Speichere…' : 'Offsets speichern' }}
+            <Check class="h-3.5 w-3.5" :stroke-width="1.75" />
+            <span>Offset für {{ targetCameraKey }} übernehmen</span>
           </button>
         </div>
       </div>
+    </div>
+
+    <!-- Fußzeile mit Aktionen -->
+    <div
+      v-if="summaries.length > 0"
+      class="flex flex-wrap items-center justify-end gap-2 border-t border-base-content/10 pt-3"
+    >
+      <button
+        type="button"
+        class="btn btn-sm btn-ghost gap-1.5"
+        :disabled="!isDirty || store.isBusy || isSaving"
+        @click="resetAllDrafts"
+      >
+        <RotateCcw class="h-4 w-4" :stroke-width="1.75" />
+        <span>Zurücksetzen</span>
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-studio-primary gap-1.5"
+        :class="{ 'glow-primary': isDirty }"
+        :disabled="!isDirty || store.isBusy || isSaving"
+        @click="saveOffsets"
+      >
+        <Check class="h-4 w-4" :stroke-width="1.75" />
+        <span>{{ isSaving ? 'Speichere…' : 'Offsets speichern' }}</span>
+      </button>
     </div>
   </section>
 </template>

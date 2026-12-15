@@ -1,5 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, type Component } from 'vue';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Film,
+  FolderInput,
+  LayoutGrid,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Scale,
+  Share,
+  SlidersHorizontal,
+  X,
+} from 'lucide-vue-next';
 import { useProjectStore } from '@/stores/projectStore';
 import type { AppTab } from '@/types/project';
 import ImportView from '@/views/ImportView.vue';
@@ -12,13 +26,20 @@ import logoUrl from '@/assets/logo.png';
 const store = useProjectStore();
 const licenseModalRef = ref<HTMLDialogElement | null>(null);
 const sidecarWarningDismissed = ref<boolean>(false);
+const sidebarCollapsed = ref<boolean>(false);
 
-const steps: Array<{ id: AppTab; number: string; label: string }> = [
-  { id: 'import', number: '1', label: 'Projekt & Import' },
-  { id: 'review', number: '2', label: 'Sichten & Sync' },
-  { id: 'rules', number: '3', label: 'Schnittregeln' },
-  { id: 'timeline', number: '4', label: 'Timeline & Musik' },
-  { id: 'export', number: '5', label: 'Export' },
+interface NavStep {
+  id: AppTab;
+  label: string;
+  icon: Component;
+}
+
+const steps: NavStep[] = [
+  { id: 'import', label: 'Projekt & Import', icon: FolderInput },
+  { id: 'review', label: 'Sichten & Sync', icon: LayoutGrid },
+  { id: 'rules', label: 'Schnittregeln', icon: SlidersHorizontal },
+  { id: 'timeline', label: 'Timeline & Musik', icon: Film },
+  { id: 'export', label: 'Export', icon: Share },
 ];
 
 const stepCompleted = computed<Record<AppTab, boolean>>(() => {
@@ -38,22 +59,23 @@ const stepCompleted = computed<Record<AppTab, boolean>>(() => {
   };
 });
 
-function stepItemClass(stepId: AppTab): string {
-  if (store.activeTab === stepId) {
-    return 'step-accent';
-  }
-  if (stepCompleted.value[stepId]) {
-    return 'step-primary';
-  }
-  return '';
-}
+const showSidecarWarning = computed<boolean>(
+  () =>
+    store.appInfoLoaded &&
+    store.isTauri &&
+    !store.appInfo.sidecarAvailable &&
+    !sidecarWarningDismissed.value,
+);
 
-function stepDataContent(step: { id: AppTab; number: string }): string {
-  if (stepCompleted.value[step.id] && store.activeTab !== step.id) {
-    return '✓';
-  }
-  return step.number;
-}
+const hasTopNotifications = computed<boolean>(
+  () =>
+    showSidecarWarning.value ||
+    Boolean(store.errorMessage) ||
+    Boolean(store.statusMessage) ||
+    store.isBusy,
+);
+
+const timelineEntryCount = computed<number>(() => store.project?.lastCutPlan?.entries.length ?? 0);
 
 const JOB_TYPE_LABELS: Record<string, string> = {
   probing: 'Metadaten & Vorschaubilder werden geladen…',
@@ -61,7 +83,7 @@ const JOB_TYPE_LABELS: Record<string, string> = {
   proxies: 'Vorschau-Proxys werden erstellt…',
 };
 
-const progressLabel = computed(() => {
+const progressLabel = computed<string>(() => {
   const jobType = store.progress?.jobType;
   if (jobType && jobType in JOB_TYPE_LABELS) {
     return JOB_TYPE_LABELS[jobType];
@@ -69,13 +91,17 @@ const progressLabel = computed(() => {
   return store.busyLabel || jobType || 'Verarbeitung läuft…';
 });
 
-const progressPercent = computed(() => {
+const progressPercent = computed<number>(() => {
   const p = store.progress;
   if (!p || p.total <= 0) {
     return 0;
   }
   return Math.min(100, Math.round((p.done / p.total) * 100));
 });
+
+function toggleSidebar(): void {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+}
 
 function openLicenseModal(): void {
   licenseModalRef.value?.showModal();
@@ -91,66 +117,247 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div data-theme="leonardo-dark" class="flex min-h-screen flex-col bg-base-100 text-base-content">
-    <!-- Header -->
-    <header class="navbar border-b border-base-300 bg-base-200 px-4">
-      <div class="navbar-start gap-3">
-        <div class="flex items-center gap-2.5">
-          <img
-            :src="logoUrl"
-            alt="Leonardo PreCut Logo"
-            class="h-8 w-8 rounded-lg object-cover shadow-sm"
-          />
-          <span class="text-lg font-semibold tracking-tight">Leonardo PreCut</span>
-        </div>
-        <span
-          class="badge badge-sm max-w-48 truncate sm:max-w-xs"
-          :class="
-            store.project
-              ? 'badge-soft badge-primary'
-              : 'badge-outline border-base-300 text-base-content/75'
-          "
-          :title="store.project?.name ?? 'Kein Projekt geöffnet'"
-        >
-          {{ store.project ? store.project.name : 'Kein Projekt geöffnet' }}
-        </span>
-      </div>
-
-      <div class="navbar-end gap-2">
-        <span v-if="!store.isTauri" class="badge badge-soft badge-warning badge-sm">
-          Browser-Modus
-        </span>
-      </div>
-    </header>
-
-    <!-- 5-Schritt-Prozessleiste (daisyUI steps) -->
-    <nav
-      class="border-b border-base-300 bg-base-200/60 px-2 py-3 sm:px-4"
-      aria-label="Arbeitsschritte"
+  <div data-theme="leonardo-dark" class="studio-bg flex h-screen overflow-hidden text-base-content">
+    <!-- Welcome Studio Shell (kein Projekt geöffnet, ohne Sidebar) -->
+    <div
+      v-if="!store.hasProject"
+      class="studio-scroll relative flex h-full min-w-0 flex-1 flex-col overflow-y-auto"
     >
-      <div class="mx-auto max-w-6xl overflow-x-auto">
-        <ul class="steps steps-horizontal min-w-max w-full">
-          <li
-            v-for="step in steps"
-            :key="step.id"
-            class="step"
-            :class="stepItemClass(step.id)"
-            :data-content="stepDataContent(step)"
+      <!-- Minimaler Floating-Status-Chip oben rechts -->
+      <div class="pointer-events-none sticky top-0 z-20 flex justify-end px-4 pt-4">
+        <div
+          class="glass-panel-strong pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-xs"
+        >
+          <span v-if="!store.isTauri" class="badge badge-soft badge-warning badge-xs">
+            Browser-Modus
+          </span>
+          <span
+            class="inline-flex items-center gap-1.5"
+            :class="store.appInfo.sidecarAvailable ? 'text-success' : 'text-warning'"
+            :title="store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt'"
           >
+            <CheckCircle2
+              v-if="store.appInfo.sidecarAvailable"
+              class="h-3.5 w-3.5 shrink-0"
+              :stroke-width="1.75"
+            />
+            <AlertTriangle v-else class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+            <span class="hidden sm:inline">
+              {{ store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt' }}
+            </span>
+          </span>
+          <span class="h-3 w-px bg-base-content/15" aria-hidden="true" />
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-base-content/75 transition-colors hover:text-base-content"
+            title="FFmpeg-Lizenzhinweis (LGPL)"
+            @click="openLicenseModal"
+          >
+            <Scale class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+            <span>Lizenz</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Benachrichtigungen & Fortschritt im Welcome-Modus -->
+      <div v-if="hasTopNotifications" class="mx-auto w-full max-w-4xl space-y-2 px-4 pt-3">
+        <div
+          v-if="showSidecarWarning"
+          role="alert"
+          class="glass-panel-strong flex flex-wrap items-center justify-between gap-3 rounded-xl border-warning/35 px-3.5 py-2.5 text-sm"
+        >
+          <div class="flex min-w-0 flex-1 items-center gap-2.5">
+            <AlertTriangle class="h-4 w-4 shrink-0 text-warning" :stroke-width="1.75" />
+            <span class="text-base-content/90">
+              FFmpeg- und FFprobe-Sidecars wurden nicht gefunden. Metadaten, Vorschaubilder und
+              Analyse erfordern die installierten Binaries.
+            </span>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button type="button" class="btn btn-xs btn-outline" @click="openLicenseModal">
+              Hinweise
+            </button>
             <button
               type="button"
-              class="btn btn-ghost btn-sm gap-1.5"
-              :class="
-                store.activeTab === step.id
-                  ? 'font-semibold text-accent'
-                  : stepCompleted[step.id]
-                    ? 'text-primary'
-                    : 'text-base-content/75'
-              "
-              :aria-current="store.activeTab === step.id ? 'step' : undefined"
-              @click="store.setActiveTab(step.id)"
+              class="btn btn-xs btn-ghost btn-square"
+              aria-label="Warnung schließen"
+              @click="sidecarWarningDismissed = true"
             >
-              <span>{{ step.label }}</span>
+              <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="store.errorMessage"
+          role="alert"
+          class="glass-panel-strong flex items-center justify-between gap-3 rounded-xl border-error/40 px-3.5 py-2.5 text-sm"
+        >
+          <div class="flex min-w-0 flex-1 items-center gap-2.5">
+            <AlertCircle class="h-4 w-4 shrink-0 text-error" :stroke-width="1.75" />
+            <span class="text-base-content/95">{{ store.errorMessage }}</span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost btn-square shrink-0"
+            aria-label="Fehler schließen"
+            @click="store.clearError()"
+          >
+            <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+          </button>
+        </div>
+
+        <div
+          v-if="store.statusMessage"
+          role="alert"
+          class="glass-panel-strong flex items-center justify-between gap-3 rounded-xl border-success/40 px-3.5 py-2.5 text-sm"
+        >
+          <div class="flex min-w-0 flex-1 items-center gap-2.5">
+            <CheckCircle2 class="h-4 w-4 shrink-0 text-success" :stroke-width="1.75" />
+            <span class="text-base-content/95">{{ store.statusMessage }}</span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost btn-square shrink-0"
+            aria-label="Status schließen"
+            @click="store.clearStatus()"
+          >
+            <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+          </button>
+        </div>
+
+        <div
+          v-if="store.isBusy"
+          class="glass-panel-strong flex flex-col gap-2.5 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          aria-live="polite"
+        >
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="truncate font-medium text-base-content">{{ progressLabel }}</span>
+              <span
+                v-if="store.progress && store.progress.total > 0"
+                class="shrink-0 text-base-content/70"
+              >
+                {{ store.progress.done }} / {{ store.progress.total }} ({{ progressPercent }} %)
+              </span>
+            </div>
+            <progress
+              class="progress progress-primary h-1.5 w-full"
+              :value="store.progress && store.progress.total > 0 ? store.progress.done : undefined"
+              :max="store.progress && store.progress.total > 0 ? store.progress.total : 100"
+            ></progress>
+            <p v-if="store.progress?.currentFile" class="truncate text-xs text-base-content/65">
+              {{ store.progress.currentFile }}
+            </p>
+          </div>
+          <button
+            v-if="store.progress !== null"
+            type="button"
+            class="btn btn-xs btn-outline shrink-0"
+            :disabled="store.isCancelling"
+            @click="store.cancelJob()"
+          >
+            {{ store.isCancelling ? 'Abbruch läuft…' : 'Abbrechen' }}
+          </button>
+        </div>
+      </div>
+
+      <main class="flex flex-1 flex-col">
+        <ImportView />
+      </main>
+    </div>
+
+    <!-- Pro-Studio Desktop Shell (Projekt geöffnet) -->
+    <template v-else>
+      <!-- Einklappbare Studio-Sidebar links -->
+      <aside
+        class="glass-panel-strong flex shrink-0 flex-col border-r border-base-content/10 transition-[width] duration-200"
+        :class="sidebarCollapsed ? 'w-[72px]' : 'w-60'"
+        aria-label="Studio-Navigation"
+      >
+        <!-- Sidebar-Kopf: Logo, Brand, Collapse-Toggle, Projekt-Pill -->
+        <div class="border-b border-base-content/10 p-3">
+          <div
+            class="flex items-center gap-2.5"
+            :class="sidebarCollapsed ? 'flex-col justify-center' : 'justify-between'"
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <img
+                :src="logoUrl"
+                alt="Leonardo PreCut Logo"
+                class="glow-primary h-9 w-9 shrink-0 rounded-xl object-cover shadow-md"
+              />
+              <span
+                v-if="!sidebarCollapsed"
+                class="truncate text-sm font-semibold tracking-tight text-base-content"
+              >
+                Leonardo PreCut
+              </span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square shrink-0 text-base-content/70 hover:text-base-content"
+              :title="sidebarCollapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'"
+              :aria-label="sidebarCollapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'"
+              :aria-expanded="!sidebarCollapsed"
+              @click="toggleSidebar"
+            >
+              <PanelLeftOpen v-if="sidebarCollapsed" class="h-4 w-4" :stroke-width="1.75" />
+              <PanelLeftClose v-else class="h-4 w-4" :stroke-width="1.75" />
+            </button>
+          </div>
+
+          <div
+            v-if="!sidebarCollapsed && store.project"
+            class="mt-3 flex items-center gap-2 rounded-lg border border-base-content/10 bg-base-100/50 px-2.5 py-1.5"
+            :title="store.project.name"
+          >
+            <span class="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+            <span class="truncate text-xs font-medium text-base-content/85">
+              {{ store.project.name }}
+            </span>
+          </div>
+        </div>
+
+        <!-- 5 vertikale Workflow-Schritte -->
+        <nav class="studio-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5" aria-label="Workflow">
+          <button
+            v-for="step in steps"
+            :key="step.id"
+            type="button"
+            class="relative flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-all"
+            :class="[
+              sidebarCollapsed ? 'justify-center px-2' : 'justify-between',
+              store.activeTab === step.id
+                ? 'glass-panel glow-accent border-accent/50 font-semibold text-accent'
+                : 'border-transparent text-base-content/75 hover:border-base-content/10 hover:bg-base-300/35 hover:text-base-content',
+            ]"
+            :aria-current="store.activeTab === step.id ? 'step' : undefined"
+            :title="sidebarCollapsed ? step.label : undefined"
+            @click="store.setActiveTab(step.id)"
+          >
+            <span
+              v-if="store.activeTab === step.id"
+              class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-accent"
+              aria-hidden="true"
+            />
+            <span class="flex min-w-0 items-center gap-2.5">
+              <component
+                :is="step.icon"
+                class="h-4.5 w-4.5 shrink-0"
+                :class="
+                  store.activeTab === step.id
+                    ? 'text-accent'
+                    : stepCompleted[step.id]
+                      ? 'text-primary'
+                      : 'text-base-content/70'
+                "
+                :stroke-width="1.75"
+              />
+              <span v-if="!sidebarCollapsed" class="truncate">{{ step.label }}</span>
+            </span>
+
+            <span v-if="!sidebarCollapsed" class="flex shrink-0 items-center gap-1.5">
               <span
                 v-if="step.id === 'review' && store.totalClipCount > 0"
                 class="badge badge-xs badge-soft"
@@ -161,133 +368,211 @@ onUnmounted(() => {
                 v-else-if="step.id === 'timeline' && store.hasCutPlan"
                 class="badge badge-xs badge-soft badge-primary"
               >
-                {{ store.project?.lastCutPlan?.entries.length ?? 0 }}
+                {{ timelineEntryCount }}
               </span>
-            </button>
-          </li>
-        </ul>
-      </div>
-    </nav>
-
-    <!-- Hauptbereich -->
-    <main class="mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-6">
-      <!-- Sidecar-Warnung -->
-      <div
-        v-if="
-          store.appInfoLoaded &&
-          store.isTauri &&
-          !store.appInfo.sidecarAvailable &&
-          !sidecarWarningDismissed
-        "
-        role="alert"
-        class="alert alert-warning sm:alert-horizontal"
-      >
-        <span>
-          FFmpeg- und FFprobe-Sidecars wurden nicht gefunden. Metadaten-Auslesung, Vorschaubilder
-          und Bild-/Tonanalyse können erst ausgeführt werden, nachdem die Binaries installiert
-          wurden.
-        </span>
-        <div class="flex items-center gap-2">
-          <button type="button" class="btn btn-sm btn-outline" @click="openLicenseModal">
-            FFmpeg-Hinweise
+              <CheckCircle2
+                v-if="stepCompleted[step.id] && store.activeTab !== step.id"
+                class="h-3.5 w-3.5 shrink-0 text-primary"
+                :stroke-width="1.75"
+              />
+            </span>
           </button>
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost"
-            @click="sidecarWarningDismissed = true"
+        </nav>
+
+        <!-- Sidebar-Footer: FFmpeg-Status, Lizenz, Version -->
+        <div class="space-y-2 border-t border-base-content/10 p-2.5 text-xs">
+          <div
+            v-if="!store.isTauri && !sidebarCollapsed"
+            class="badge badge-soft badge-warning badge-xs w-full justify-center py-2"
           >
-            Schließen
-          </button>
+            Browser-Modus
+          </div>
+
+          <div
+            class="flex items-center gap-2 rounded-lg border border-base-content/10 bg-base-100/45 px-2.5 py-1.5"
+            :class="sidebarCollapsed ? 'justify-center px-1.5' : ''"
+            :title="store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt'"
+          >
+            <CheckCircle2
+              v-if="store.appInfo.sidecarAvailable"
+              class="h-3.5 w-3.5 shrink-0 text-success"
+              :stroke-width="1.75"
+            />
+            <AlertTriangle v-else class="h-3.5 w-3.5 shrink-0 text-warning" :stroke-width="1.75" />
+            <span
+              v-if="!sidebarCollapsed"
+              class="truncate"
+              :class="store.appInfo.sidecarAvailable ? 'text-base-content/85' : 'text-warning'"
+            >
+              {{ store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg fehlt' }}
+            </span>
+          </div>
+
+          <div
+            class="flex items-center gap-1.5"
+            :class="sidebarCollapsed ? 'flex-col' : 'justify-between px-1'"
+          >
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-base-content/70 transition-colors hover:bg-base-300/40 hover:text-base-content"
+              title="FFmpeg-Lizenzhinweis (LGPL)"
+              @click="openLicenseModal"
+            >
+              <Scale class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+              <span v-if="!sidebarCollapsed">LGPL-Lizenz</span>
+            </button>
+            <span
+              class="text-[11px] text-base-content/55"
+              :title="`Version ${store.appInfo.version}`"
+            >
+              v{{ store.appInfo.version }}
+            </span>
+          </div>
         </div>
-      </div>
+      </aside>
 
-      <!-- Fehler-Banner -->
-      <div v-if="store.errorMessage" role="alert" class="alert alert-error sm:alert-horizontal">
-        <span>{{ store.errorMessage }}</span>
-        <button type="button" class="btn btn-sm btn-ghost" @click="store.clearError()">
-          Schließen
-        </button>
-      </div>
-
-      <!-- Status-Banner -->
-      <div v-if="store.statusMessage" role="alert" class="alert alert-success sm:alert-horizontal">
-        <span>{{ store.statusMessage }}</span>
-        <button type="button" class="btn btn-sm btn-ghost" @click="store.clearStatus()">
-          Schließen
-        </button>
-      </div>
-
-      <!-- Globaler Fortschrittsbalken -->
-      <div v-if="store.isBusy" class="card card-border bg-base-200" aria-live="polite">
-        <div class="card-body gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex-1 space-y-1.5">
-            <div class="flex items-center justify-between text-sm">
-              <span class="font-medium">
-                {{ progressLabel }}
-              </span>
-              <span v-if="store.progress && store.progress.total > 0" class="text-base-content/70">
-                {{ store.progress.done }} / {{ store.progress.total }} ({{ progressPercent }} %)
+      <!-- Rechter Haupt-Workspace -->
+      <div class="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <!-- Kompakter Floating-Benachrichtigungs- & Fortschrittsstreifen -->
+        <div
+          v-if="hasTopNotifications"
+          class="shrink-0 space-y-2 border-b border-base-content/10 px-4 py-2.5"
+        >
+          <div
+            v-if="showSidecarWarning"
+            role="alert"
+            class="glass-panel-strong flex flex-wrap items-center justify-between gap-3 rounded-xl border-warning/35 px-3.5 py-2 text-sm"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-2.5">
+              <AlertTriangle class="h-4 w-4 shrink-0 text-warning" :stroke-width="1.75" />
+              <span class="text-base-content/90">
+                FFmpeg- und FFprobe-Sidecars wurden nicht gefunden. Metadaten-Auslesung,
+                Vorschaubilder und Bild-/Tonanalyse können erst nach der Installation ausgeführt
+                werden.
               </span>
             </div>
-            <progress
-              class="progress progress-primary w-full"
-              :value="store.progress && store.progress.total > 0 ? store.progress.done : undefined"
-              :max="store.progress && store.progress.total > 0 ? store.progress.total : 100"
-            ></progress>
-            <p v-if="store.progress?.currentFile" class="truncate text-xs text-base-content/70">
-              {{ store.progress.currentFile }}
-            </p>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button type="button" class="btn btn-xs btn-outline" @click="openLicenseModal">
+                FFmpeg-Hinweise
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs btn-ghost btn-square"
+                aria-label="Warnung schließen"
+                @click="sidecarWarningDismissed = true"
+              >
+                <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+              </button>
+            </div>
           </div>
-          <button
-            v-if="store.progress !== null"
-            type="button"
-            class="btn btn-sm btn-outline"
-            :disabled="store.isCancelling"
-            @click="store.cancelJob()"
+
+          <div
+            v-if="store.errorMessage"
+            role="alert"
+            class="glass-panel-strong flex items-center justify-between gap-3 rounded-xl border-error/40 px-3.5 py-2 text-sm"
           >
-            {{ store.isCancelling ? 'Abbruch läuft…' : 'Abbrechen' }}
-          </button>
+            <div class="flex min-w-0 flex-1 items-center gap-2.5">
+              <AlertCircle class="h-4 w-4 shrink-0 text-error" :stroke-width="1.75" />
+              <span class="text-base-content/95">{{ store.errorMessage }}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-xs btn-ghost btn-square shrink-0"
+              aria-label="Fehler schließen"
+              @click="store.clearError()"
+            >
+              <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+            </button>
+          </div>
+
+          <div
+            v-if="store.statusMessage"
+            role="alert"
+            class="glass-panel-strong flex items-center justify-between gap-3 rounded-xl border-success/40 px-3.5 py-2 text-sm"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-2.5">
+              <CheckCircle2 class="h-4 w-4 shrink-0 text-success" :stroke-width="1.75" />
+              <span class="text-base-content/95">{{ store.statusMessage }}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-xs btn-ghost btn-square shrink-0"
+              aria-label="Status schließen"
+              @click="store.clearStatus()"
+            >
+              <X class="h-3.5 w-3.5" :stroke-width="1.75" />
+            </button>
+          </div>
+
+          <div
+            v-if="store.isBusy"
+            class="glass-panel-strong flex flex-col gap-2.5 rounded-xl px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+            aria-live="polite"
+          >
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="truncate font-medium text-base-content">{{ progressLabel }}</span>
+                <span
+                  v-if="store.progress && store.progress.total > 0"
+                  class="shrink-0 text-base-content/70"
+                >
+                  {{ store.progress.done }} / {{ store.progress.total }} ({{ progressPercent }} %)
+                </span>
+              </div>
+              <progress
+                class="progress progress-primary h-1.5 w-full"
+                :value="
+                  store.progress && store.progress.total > 0 ? store.progress.done : undefined
+                "
+                :max="store.progress && store.progress.total > 0 ? store.progress.total : 100"
+              ></progress>
+              <p v-if="store.progress?.currentFile" class="truncate text-xs text-base-content/65">
+                {{ store.progress.currentFile }}
+              </p>
+            </div>
+            <button
+              v-if="store.progress !== null"
+              type="button"
+              class="btn btn-xs btn-outline shrink-0"
+              :disabled="store.isCancelling"
+              @click="store.cancelJob()"
+            >
+              {{ store.isCancelling ? 'Abbruch läuft…' : 'Abbrechen' }}
+            </button>
+          </div>
         </div>
-      </div>
 
-      <!-- Aktive Ansicht -->
-      <ImportView v-if="store.activeTab === 'import'" />
-      <ReviewView v-else-if="store.activeTab === 'review'" />
-      <RulesView v-else-if="store.activeTab === 'rules'" />
-      <TimelineView v-else-if="store.activeTab === 'timeline'" />
-      <ExportView v-else />
-    </main>
-
-    <!-- Kompakter Footer -->
-    <footer
-      class="footer sm:footer-horizontal items-center justify-between border-t border-base-300 bg-base-200 px-4 py-3 text-xs text-base-content/70"
-    >
-      <div class="flex flex-wrap items-center gap-3">
-        <span>Version {{ store.appInfo.version }}</span>
-        <span
-          class="badge badge-xs"
-          :class="store.appInfo.sidecarAvailable ? 'badge-success' : 'badge-warning'"
+        <!-- View-Host: 100vh NLE-Workspace für Timeline, scrollbarer Studio-Host für übrige Ansichten -->
+        <main
+          v-if="store.activeTab === 'timeline'"
+          class="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          {{ store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt' }}
-        </span>
+          <TimelineView />
+        </main>
+        <main v-else class="studio-scroll min-h-0 flex-1 overflow-y-auto">
+          <div class="mx-auto w-full max-w-6xl px-5 py-6">
+            <ImportView v-if="store.activeTab === 'import'" />
+            <ReviewView v-else-if="store.activeTab === 'review'" />
+            <RulesView v-else-if="store.activeTab === 'rules'" />
+            <ExportView v-else />
+          </div>
+        </main>
       </div>
-      <nav>
-        <button type="button" class="link link-hover" @click="openLicenseModal">
-          FFmpeg-Lizenzhinweis (LGPL)
-        </button>
-      </nav>
-    </footer>
+    </template>
 
     <!-- FFmpeg LGPL Lizenz-Modal -->
     <dialog id="ffmpeg_license_modal" ref="licenseModalRef" class="modal">
-      <div class="modal-box">
-        <h3 class="text-lg font-bold">FFmpeg-Lizenzhinweis (LGPL)</h3>
+      <div class="modal-box glass-panel-strong">
+        <div class="flex items-center gap-2.5">
+          <Scale class="h-5 w-5 shrink-0 text-primary" :stroke-width="1.75" />
+          <h3 class="text-lg font-bold">FFmpeg-Lizenzhinweis (LGPL)</h3>
+        </div>
         <p class="py-4 text-sm leading-relaxed text-base-content/80">
           {{ store.appInfo.ffmpegLicenseNotice }}
         </p>
         <div class="modal-action">
           <form method="dialog">
-            <button type="submit" class="btn">Schließen</button>
+            <button type="submit" class="btn btn-sm">Schließen</button>
           </form>
         </div>
       </div>

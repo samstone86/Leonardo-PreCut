@@ -1,5 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Download,
+  FileCode2,
+  FolderInput,
+  FolderOpen,
+  FolderPlus,
+  Save,
+  Sparkles,
+} from 'lucide-vue-next';
+import logoUrl from '@/assets/logo.png';
 import { useProjectStore } from '@/stores/projectStore';
 import {
   formatIpcError,
@@ -137,7 +149,11 @@ async function handleAnalyzeClips(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <!-- Welcome Studio Mode (kein Projekt geöffnet) -->
+  <div
+    v-if="!store.project"
+    class="mx-auto flex min-h-full max-w-4xl flex-col justify-center gap-8 px-6 py-10"
+  >
     <div v-if="!store.isTauri" role="alert" class="alert alert-info alert-soft sm:alert-horizontal">
       <span>
         Browser-Vorschaumodus aktiv: Projektordner-Dialoge und lokale Speicherung stehen in der
@@ -145,169 +161,31 @@ async function handleAnalyzeClips(): Promise<void> {
       </span>
     </div>
 
-    <!-- Aktives Projekt Übersicht (zuerst, wenn ein Projekt geöffnet ist) -->
-    <section v-if="store.project" class="card card-border bg-base-200">
-      <div class="card-body space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="card-title">Aktives Projekt: {{ store.project.name }}</h2>
-            <p class="min-w-0 break-all text-sm text-base-content/70">
-              {{ store.project.projectDir }}
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="badge badge-soft">Schema v{{ store.project.schemaVersion }}</span>
-            <span class="badge badge-soft badge-primary">
-              {{ store.project.clips.length }} Clips ({{ activeClipsCount }} aktiv)
-            </span>
-            <span
-              v-if="store.probedClipCount > 0"
-              class="badge badge-soft"
-              :class="store.pendingAnalysisCount === 0 ? 'badge-success' : 'badge-info'"
-            >
-              {{ store.analyzedClipCount }} / {{ store.probedClipCount }} analysiert
-            </span>
-            <span class="badge badge-soft">{{ importSources.length }} Quellen</span>
-            <button
-              type="button"
-              class="btn btn-sm"
-              :class="primaryAction === 'analyze' ? 'btn-primary' : 'btn-outline'"
-              :disabled="store.probedClipCount === 0 || store.isBusy"
-              @click="handleAnalyzeClips"
-            >
-              Clips analysieren
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm btn-outline"
-              :disabled="store.isBusy"
-              @click="store.saveProject()"
-            >
-              Projekt speichern
-            </button>
-          </div>
-        </div>
-
-        <div v-if="importSources.length > 0" class="space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
-            Importierte Quellen
-          </h3>
-          <ul class="list rounded-box border border-base-300 bg-base-100">
-            <li
-              v-for="(source, idx) in importSources"
-              :key="`${source.type}-${source.path}-${idx}`"
-              class="list-row items-center py-2.5"
-            >
-              <div>
-                <span
-                  class="badge badge-soft badge-sm"
-                  :class="source.type === 'fcpxml' ? 'badge-primary' : 'badge-info'"
-                >
-                  {{ source.type === 'fcpxml' ? 'FCPXML' : 'Ordner' }}
-                </span>
-              </div>
-              <div class="min-w-0 break-all font-mono text-xs text-base-content/80">
-                {{ source.path }}
-              </div>
-            </li>
-          </ul>
-        </div>
-        <p v-else class="text-xs text-base-content/70">
-          Noch keine Medienordner oder FCPXML-Timelines importiert.
+    <!-- Hero Header -->
+    <header class="flex flex-col items-center gap-4 text-center">
+      <img
+        :src="logoUrl"
+        alt="Leonardo PreCut"
+        class="h-16 w-16 rounded-2xl object-cover glow-primary"
+      />
+      <div class="space-y-1.5">
+        <h1 class="text-3xl font-bold tracking-tight text-base-content">Leonardo PreCut</h1>
+        <p class="text-sm text-base-content/75">
+          Automatischer Reisevideo-Rohschnitt · 100 % lokal · DaVinci Resolve 21
         </p>
-
-        <!-- Fehlende Metadaten & Vorschaubilder nachladen -->
-        <div
-          v-if="store.unprobedClipCount > 0"
-          role="alert"
-          class="alert alert-info alert-soft sm:alert-horizontal"
-        >
-          <span>
-            Für {{ store.unprobedClipCount }}
-            {{ store.unprobedClipCount === 1 ? 'Clip fehlen' : 'Clips fehlen' }} noch
-            FFprobe-Metadaten oder Vorschaubilder.
-          </span>
-          <button
-            type="button"
-            class="btn btn-sm shrink-0"
-            :class="primaryAction === 'probe' ? 'btn-primary' : 'btn-secondary'"
-            :disabled="store.isBusy"
-            @click="handleProbeMissingClips"
-          >
-            Metadaten &amp; Vorschaubilder laden ({{ store.unprobedClipCount }} Clips)
-          </button>
-        </div>
-
-        <!-- Einklappbare Warnung bei übersprungenen/defekten Dateien -->
-        <details
-          v-if="store.probeErrorClips.length > 0"
-          class="collapse collapse-arrow border border-warning/40 bg-warning/10"
-        >
-          <summary class="collapse-title text-sm font-medium text-warning">
-            {{ store.probeErrorClips.length }}
-            {{
-              store.probeErrorClips.length === 1
-                ? 'Datei konnte nicht verarbeitet werden'
-                : 'Dateien konnten nicht verarbeitet werden'
-            }}
-            (übersprungen / defekt)
-          </summary>
-          <div class="collapse-content">
-            <ul class="list rounded-box border border-base-300 bg-base-100">
-              <li
-                v-for="clip in store.probeErrorClips"
-                :key="clip.id"
-                class="list-row flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div class="min-w-0">
-                  <div class="truncate text-sm font-medium" :title="clip.sourcePath">
-                    {{ getFileName(clip.sourcePath) }}
-                  </div>
-                  <div class="truncate font-mono text-xs text-base-content/70">
-                    {{ clip.sourcePath }}
-                  </div>
-                </div>
-                <div class="text-xs text-warning sm:max-w-md sm:text-right">
-                  {{ clip.probeError }}
-                </div>
-              </li>
-            </ul>
-          </div>
-        </details>
-
-        <div v-if="store.project.clips.length > 0" class="card-actions justify-end pt-1">
-          <div
-            v-if="primaryAction === 'next' && isImportStepReady"
-            class="aura aura-dual aura-sm text-primary bg-accent"
-          >
-            <button
-              type="button"
-              class="btn btn-primary btn-sm"
-              @click="store.setActiveTab('review')"
-            >
-              Weiter zu 2. Sichten
-            </button>
-          </div>
-          <button
-            v-else
-            type="button"
-            class="btn btn-sm"
-            :class="primaryAction === 'next' ? 'btn-primary' : 'btn-outline'"
-            @click="store.setActiveTab('review')"
-          >
-            Weiter zu 2. Sichten
-          </button>
-        </div>
       </div>
-    </section>
+    </header>
 
-    <!-- Projekt erstellen / öffnen (direkt sichtbar wenn kein Projekt offen) -->
-    <section v-if="!store.project" class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <!-- Neues Projekt erstellen -->
-      <div class="card card-border bg-base-200">
+    <!-- Zwei balancierte Projekt-Karten -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <!-- Neues Projekt anlegen -->
+      <div class="card glass-panel">
         <div class="card-body">
-          <h2 class="card-title">Neues Projekt anlegen</h2>
-          <p class="grow-0 text-sm text-base-content/70">
+          <h2 class="card-title text-lg">
+            <FolderPlus class="h-5 w-5 text-primary shrink-0" :stroke-width="1.75" />
+            <span>Neues Projekt anlegen</span>
+          </h2>
+          <p class="grow-0 text-sm text-base-content/75">
             Legt <code>{{ previewProjectFileName }}</code> sowie den lokalen Cache-Ordner
             <code>.cutcache/</code> im gewählten Verzeichnis an. Quelldateien werden niemals
             verändert.
@@ -349,9 +227,14 @@ async function handleAnalyzeClips(): Promise<void> {
               <p class="text-xs text-base-content/70">Wird bei Bedarf automatisch angelegt.</p>
             </fieldset>
 
-            <div class="card-actions mt-auto justify-end pt-2">
-              <button type="submit" class="btn btn-primary" :disabled="store.isBusy">
-                Projekt erstellen
+            <div class="card-actions mt-auto justify-end pt-3">
+              <button
+                type="submit"
+                class="btn btn-studio-primary glow-primary"
+                :disabled="store.isBusy"
+              >
+                <FolderPlus class="h-4 w-4" :stroke-width="1.75" />
+                <span>Projekt erstellen</span>
               </button>
             </div>
           </form>
@@ -359,10 +242,13 @@ async function handleAnalyzeClips(): Promise<void> {
       </div>
 
       <!-- Bestehendes Projekt öffnen -->
-      <div class="card card-border bg-base-200">
+      <div class="card glass-panel">
         <div class="card-body">
-          <h2 class="card-title">Bestehendes Projekt öffnen</h2>
-          <p class="grow-0 text-sm text-base-content/70">
+          <h2 class="card-title text-lg">
+            <FolderOpen class="h-5 w-5 text-secondary shrink-0" :stroke-width="1.75" />
+            <span>Bestehendes Projekt öffnen</span>
+          </h2>
+          <p class="grow-0 text-sm text-base-content/75">
             Öffnet ein vorhandenes Leonardo-PreCut-Projekt über seine
             <code>project-*.json</code>-Datei (oder über einen Projektordner mit gespeicherter
             Projektdatei).
@@ -395,28 +281,303 @@ async function handleAnalyzeClips(): Promise<void> {
               </p>
             </fieldset>
 
-            <div class="card-actions mt-auto justify-end pt-2">
+            <div class="card-actions mt-auto justify-end pt-3">
               <button type="submit" class="btn btn-secondary" :disabled="store.isBusy">
-                Projekt öffnen
+                <FolderOpen class="h-4 w-4" :stroke-width="1.75" />
+                <span>Projekt öffnen</span>
               </button>
             </div>
           </form>
         </div>
       </div>
     </section>
+  </div>
 
-    <!-- Projekt wechseln / neu anlegen (eingeklappt wenn ein Projekt offen ist) -->
-    <details v-else class="collapse collapse-arrow border border-base-300 bg-base-200">
+  <!-- Active Project Mode -->
+  <div v-else class="space-y-5 p-6">
+    <div v-if="!store.isTauri" role="alert" class="alert alert-info alert-soft sm:alert-horizontal">
+      <span>
+        Browser-Vorschaumodus aktiv: Projektordner-Dialoge und lokale Speicherung stehen in der
+        Desktop-App (Tauri) zur Verfügung.
+      </span>
+    </div>
+
+    <!-- Active Project Hero -->
+    <section class="card glass-panel-strong">
+      <div class="card-body space-y-4">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div class="min-w-0 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="card-title text-xl tracking-tight">{{ store.project.name }}</h2>
+              <span class="badge badge-soft badge-sm">
+                Schema v{{ store.project.schemaVersion }}
+              </span>
+            </div>
+            <p class="min-w-0 break-all font-mono text-xs text-base-content/75">
+              {{ store.project.projectDir }}
+            </p>
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <span class="badge badge-soft badge-primary">
+                {{ store.project.clips.length }} Clips ({{ activeClipsCount }} aktiv)
+              </span>
+              <span
+                v-if="store.probedClipCount > 0"
+                class="badge badge-soft"
+                :class="store.pendingAnalysisCount === 0 ? 'badge-success' : 'badge-info'"
+              >
+                {{ store.analyzedClipCount }} / {{ store.probedClipCount }} analysiert
+              </span>
+              <span class="badge badge-soft">{{ importSources.length }} Quellen</span>
+            </div>
+          </div>
+
+          <!-- Aktionen: ein einzelner Primary CTA + Save -->
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              :disabled="store.isBusy"
+              @click="store.saveProject()"
+            >
+              <Save class="h-4 w-4" :stroke-width="1.75" />
+              <span>Projekt speichern</span>
+            </button>
+
+            <button
+              v-if="primaryAction !== 'analyze' && store.probedClipCount > 0"
+              type="button"
+              class="btn btn-sm btn-outline"
+              :disabled="store.isBusy"
+              @click="handleAnalyzeClips"
+            >
+              <Sparkles class="h-4 w-4" :stroke-width="1.75" />
+              <span>Clips analysieren</span>
+            </button>
+
+            <button
+              v-if="primaryAction === 'import'"
+              type="button"
+              class="btn btn-sm btn-studio-primary glow-primary"
+              :disabled="store.isBusy"
+              @click="handleImportFolders"
+            >
+              <FolderInput class="h-4 w-4" :stroke-width="1.75" />
+              <span>Ordner importieren…</span>
+            </button>
+
+            <button
+              v-else-if="primaryAction === 'probe'"
+              type="button"
+              class="btn btn-sm btn-studio-primary glow-primary"
+              :disabled="store.isBusy"
+              @click="handleProbeMissingClips"
+            >
+              <Download class="h-4 w-4" :stroke-width="1.75" />
+              <span>Metadaten laden ({{ store.unprobedClipCount }})</span>
+            </button>
+
+            <button
+              v-else-if="primaryAction === 'analyze'"
+              type="button"
+              class="btn btn-sm btn-studio-primary glow-primary"
+              :disabled="store.probedClipCount === 0 || store.isBusy"
+              @click="handleAnalyzeClips"
+            >
+              <Sparkles class="h-4 w-4" :stroke-width="1.75" />
+              <span>Clips analysieren</span>
+            </button>
+
+            <button
+              v-else-if="primaryAction === 'next'"
+              type="button"
+              class="btn btn-sm btn-studio-primary"
+              :class="{ 'glow-primary': isImportStepReady }"
+              @click="store.setActiveTab('review')"
+            >
+              <span>Weiter zu 2. Sichten</span>
+              <ArrowRight class="h-4 w-4" :stroke-width="1.75" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Importierte Quellen -->
+        <div v-if="importSources.length > 0" class="space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-base-content/75">
+            Importierte Quellen
+          </h3>
+          <ul class="list rounded-box border border-base-content/10 bg-base-100/50">
+            <li
+              v-for="(source, idx) in importSources"
+              :key="`${source.type}-${source.path}-${idx}`"
+              class="list-row items-center py-2.5"
+            >
+              <div>
+                <span
+                  class="badge badge-soft badge-sm"
+                  :class="source.type === 'fcpxml' ? 'badge-primary' : 'badge-info'"
+                >
+                  {{ source.type === 'fcpxml' ? 'FCPXML' : 'Ordner' }}
+                </span>
+              </div>
+              <div class="min-w-0 break-all font-mono text-xs text-base-content/80">
+                {{ source.path }}
+              </div>
+            </li>
+          </ul>
+        </div>
+        <p v-else class="text-xs text-base-content/75">
+          Noch keine Medienordner oder FCPXML-Timelines importiert.
+        </p>
+
+        <!-- Fehlende Metadaten & Vorschaubilder nachladen -->
+        <div
+          v-if="store.unprobedClipCount > 0"
+          role="alert"
+          class="alert alert-info alert-soft sm:alert-horizontal"
+        >
+          <span>
+            Für {{ store.unprobedClipCount }}
+            {{ store.unprobedClipCount === 1 ? 'Clip fehlen' : 'Clips fehlen' }} noch
+            FFprobe-Metadaten oder Vorschaubilder.
+          </span>
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary shrink-0"
+            :disabled="store.isBusy"
+            @click="handleProbeMissingClips"
+          >
+            <Download class="h-4 w-4" :stroke-width="1.75" />
+            <span>Metadaten &amp; Vorschaubilder laden ({{ store.unprobedClipCount }} Clips)</span>
+          </button>
+        </div>
+
+        <!-- Einklappbare Warnung bei übersprungenen/defekten Dateien -->
+        <details
+          v-if="store.probeErrorClips.length > 0"
+          class="collapse collapse-arrow border border-warning/40 bg-warning/10"
+        >
+          <summary class="collapse-title flex items-center gap-2 text-sm font-medium text-warning">
+            <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
+            <span>
+              {{ store.probeErrorClips.length }}
+              {{
+                store.probeErrorClips.length === 1
+                  ? 'Datei konnte nicht verarbeitet werden'
+                  : 'Dateien konnten nicht verarbeitet werden'
+              }}
+              (übersprungen / defekt)
+            </span>
+          </summary>
+          <div class="collapse-content">
+            <ul class="list rounded-box border border-base-content/10 bg-base-100/60">
+              <li
+                v-for="clip in store.probeErrorClips"
+                :key="clip.id"
+                class="list-row flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-medium" :title="clip.sourcePath">
+                    {{ getFileName(clip.sourcePath) }}
+                  </div>
+                  <div class="truncate font-mono text-xs text-base-content/75">
+                    {{ clip.sourcePath }}
+                  </div>
+                </div>
+                <div class="text-xs text-warning sm:max-w-md sm:text-right">
+                  {{ clip.probeError }}
+                </div>
+              </li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 2-Spalten Medien-Import -->
+    <section class="space-y-3">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-base-content/75">
+        Medien hinzufügen
+      </h2>
+
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div class="card glass-panel">
+          <div class="card-body">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="card-title text-base">
+                <FolderInput class="h-5 w-5 text-primary shrink-0" :stroke-width="1.75" />
+                <span>Ordner-Import (Rohmaterial)</span>
+              </h3>
+              <span class="badge badge-sm badge-soft badge-success">Bereit</span>
+            </div>
+            <p class="grow-0 text-sm text-base-content/75">
+              Rekursiver Scan von Kamera-, Drohnen-, Smartphone- und Actioncam-Ordnern inkl.
+              FFprobe-Metadaten (Auflösung, FPS, Hochformat, Aufnahmezeit, O-Ton) und
+              Vorschaubildern.
+            </p>
+            <div class="card-actions mt-auto items-center justify-between pt-2">
+              <span class="text-xs text-base-content/70">
+                Mehrfachauswahl möglich (rekursiver Scan)
+              </span>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                :disabled="store.isBusy"
+                @click="handleImportFolders"
+              >
+                <FolderInput class="h-4 w-4" :stroke-width="1.75" />
+                <span>Ordner importieren…</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card glass-panel">
+          <div class="card-body">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="card-title text-base">
+                <FileCode2 class="h-5 w-5 text-secondary shrink-0" :stroke-width="1.75" />
+                <span>Resolve-Timeline laden (FCPXML)</span>
+              </h3>
+              <span class="badge badge-sm badge-soft badge-success">Bereit</span>
+            </div>
+            <p class="grow-0 text-sm text-base-content/75">
+              Übernimmt eine vorsortierte Timeline aus DaVinci Resolve 21 Free inklusive
+              Clip-Reihenfolge, gesetzter In/Out-Bereiche sowie Timeline-FPS und Auflösung.
+            </p>
+            <div class="card-actions mt-auto items-center justify-between pt-2">
+              <span class="text-xs text-base-content/70">
+                Unterstützt DaVinci Resolve FCPXML 1.9 / 1.10
+              </span>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline"
+                :disabled="store.isBusy"
+                @click="handleImportFcpxml"
+              >
+                <FileCode2 class="h-4 w-4" :stroke-width="1.75" />
+                <span>FCPXML importieren…</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projekt wechseln / neu anlegen -->
+    <details class="collapse collapse-arrow glass-panel">
       <summary class="collapse-title text-sm font-medium">
         Projekt wechseln oder neues Projekt anlegen
       </summary>
       <div class="collapse-content">
-        <div class="grid grid-cols-1 gap-6 pt-2 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-5 pt-2 lg:grid-cols-2">
           <!-- Neues Projekt erstellen -->
-          <div class="card card-border bg-base-100">
+          <div class="card border border-base-content/10 bg-base-100/40">
             <div class="card-body">
-              <h2 class="card-title">Neues Projekt anlegen</h2>
-              <p class="grow-0 text-sm text-base-content/70">
+              <h3 class="card-title text-base">
+                <FolderPlus class="h-4 w-4 text-primary shrink-0" :stroke-width="1.75" />
+                <span>Neues Projekt anlegen</span>
+              </h3>
+              <p class="grow-0 text-sm text-base-content/75">
                 Legt <code>{{ previewProjectFileName }}</code> sowie den lokalen Cache-Ordner
                 <code>.cutcache/</code> im gewählten Verzeichnis an. Quelldateien werden niemals
                 verändert.
@@ -463,7 +624,8 @@ async function handleAnalyzeClips(): Promise<void> {
 
                 <div class="card-actions mt-auto justify-end pt-2">
                   <button type="submit" class="btn btn-secondary" :disabled="store.isBusy">
-                    Projekt erstellen
+                    <FolderPlus class="h-4 w-4" :stroke-width="1.75" />
+                    <span>Projekt erstellen</span>
                   </button>
                 </div>
               </form>
@@ -471,10 +633,13 @@ async function handleAnalyzeClips(): Promise<void> {
           </div>
 
           <!-- Bestehendes Projekt öffnen -->
-          <div class="card card-border bg-base-100">
+          <div class="card border border-base-content/10 bg-base-100/40">
             <div class="card-body">
-              <h2 class="card-title">Bestehendes Projekt öffnen</h2>
-              <p class="grow-0 text-sm text-base-content/70">
+              <h3 class="card-title text-base">
+                <FolderOpen class="h-4 w-4 text-secondary shrink-0" :stroke-width="1.75" />
+                <span>Bestehendes Projekt öffnen</span>
+              </h3>
+              <p class="grow-0 text-sm text-base-content/75">
                 Öffnet ein vorhandenes Leonardo-PreCut-Projekt über seine
                 <code>project-*.json</code>-Datei (oder über einen Projektordner mit gespeicherter
                 Projektdatei).
@@ -509,7 +674,8 @@ async function handleAnalyzeClips(): Promise<void> {
 
                 <div class="card-actions mt-auto justify-end pt-2">
                   <button type="submit" class="btn btn-secondary" :disabled="store.isBusy">
-                    Projekt öffnen
+                    <FolderOpen class="h-4 w-4" :stroke-width="1.75" />
+                    <span>Projekt öffnen</span>
                   </button>
                 </div>
               </form>
@@ -518,102 +684,5 @@ async function handleAnalyzeClips(): Promise<void> {
         </div>
       </div>
     </details>
-
-    <!-- Medien-Import -->
-    <section class="space-y-3">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-base font-semibold tracking-tight">Medien hinzufügen</h2>
-        <p v-if="!store.hasProject" class="text-xs text-base-content/70">
-          Erstellen oder öffnen Sie zuerst ein Projekt, um Medien zu importieren.
-        </p>
-      </div>
-
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div
-          class="card card-border bg-base-200 transition-opacity"
-          :class="{ 'opacity-70': !store.hasProject }"
-        >
-          <div class="card-body">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="card-title text-base">Ordner-Import (Rohmaterial)</h3>
-              <span
-                class="badge badge-sm"
-                :class="
-                  store.hasProject
-                    ? 'badge-soft badge-success'
-                    : 'badge-outline border-base-300 text-base-content/70'
-                "
-              >
-                {{ store.hasProject ? 'Bereit' : 'Projekt erforderlich' }}
-              </span>
-            </div>
-            <p class="text-sm text-base-content/70">
-              Rekursiver Scan von Kamera-, Drohnen-, Smartphone- und Actioncam-Ordnern inkl.
-              FFprobe-Metadaten (Auflösung, FPS, Hochformat, Aufnahmezeit, O-Ton) und
-              Vorschaubildern.
-            </p>
-            <div class="card-actions items-center justify-between pt-2">
-              <span v-if="!store.hasProject" class="text-xs text-base-content/70">
-                Bitte erstellen oder öffnen Sie zuerst ein Projekt.
-              </span>
-              <span v-else class="text-xs text-base-content/70">
-                Mehrfachauswahl möglich (rekursiver Scan)
-              </span>
-              <button
-                type="button"
-                class="btn btn-sm"
-                :class="primaryAction === 'import' ? 'btn-primary' : 'btn-secondary'"
-                :disabled="!store.hasProject || store.isBusy"
-                @click="handleImportFolders"
-              >
-                Ordner importieren…
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div
-          class="card card-border bg-base-200 transition-opacity"
-          :class="{ 'opacity-70': !store.hasProject }"
-        >
-          <div class="card-body">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="card-title text-base">Resolve-Timeline laden (FCPXML)</h3>
-              <span
-                class="badge badge-sm"
-                :class="
-                  store.hasProject
-                    ? 'badge-soft badge-success'
-                    : 'badge-outline border-base-300 text-base-content/70'
-                "
-              >
-                {{ store.hasProject ? 'Bereit' : 'Projekt erforderlich' }}
-              </span>
-            </div>
-            <p class="text-sm text-base-content/70">
-              Übernimmt eine vorsortierte Timeline aus DaVinci Resolve 21 Free inklusive
-              Clip-Reihenfolge, gesetzter In/Out-Bereiche sowie Timeline-FPS und Auflösung.
-            </p>
-            <div class="card-actions items-center justify-between pt-2">
-              <span v-if="!store.hasProject" class="text-xs text-base-content/70">
-                Bitte erstellen oder öffnen Sie zuerst ein Projekt.
-              </span>
-              <span v-else class="text-xs text-base-content/70">
-                Unterstützt DaVinci Resolve FCPXML 1.9 / 1.10
-              </span>
-              <button
-                type="button"
-                class="btn btn-sm"
-                :class="primaryAction === 'import' ? 'btn-primary' : 'btn-outline'"
-                :disabled="!store.hasProject || store.isBusy"
-                @click="handleImportFcpxml"
-              >
-                FCPXML importieren…
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
   </div>
 </template>
