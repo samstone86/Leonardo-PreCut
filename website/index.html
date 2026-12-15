@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0f1a" />
+    <title>Leonardo PreCut — Automatischer Reisevideo-Rohschnitt für DaVinci Resolve</title>
+    <meta
+      name="description"
+      content="Open-Source Desktop-App für Windows &amp; macOS: Reiseclips 100 % lokal analysieren, Kameras synchronisieren, J/L-Cuts &amp; Musik-Ducking anlegen und framegenau als FCPXML 1.9 an DaVinci Resolve 21 Free übergeben."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Leonardo PreCut — Studio-Rohschnitt für DaVinci Resolve" />
+    <meta
+      property="og:description"
+      content="100 % lokal, Open Source, kein Abo. Multi-Kamera-Sync, Qualitätsanalyse, Beat-Sync, Musik-Ducking und FCPXML-1.9-Export."
+    />
+    <link rel="icon" type="image/png" href="./assets/logo.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content" data-i18n="skip.main">Zum Hauptinhalt springen</a>
+
+    <div class="ambient-backdrop" aria-hidden="true">
+      <div class="ambient-orb ambient-orb-teal"></div>
+      <div class="ambient-orb ambient-orb-cyan"></div>
+      <div class="ambient-orb ambient-orb-gold"></div>
+      <div class="ambient-grid"></div>
+    </div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="Leonardo PreCut">
+          <img
+            class="brand-logo"
+            src="./assets/logo.png"
+            alt="Leonardo PreCut Logo"
+            width="36"
+            height="36"
+            decoding="async"
+          />
+          <span class="brand-name">Leonardo <span>PreCut</span></span>
+        </a>
+
+        <nav class="site-nav" aria-label="Hauptnavigation">
+          <a href="#how-it-works" data-i18n="nav.howItWorks">Workflow</a>
+          <a href="#features" data-i18n="nav.features">Features</a>
+          <a href="#resolve" data-i18n="nav.resolve">DaVinci Resolve</a>
+          <a href="#download" data-i18n="nav.download">Download</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Sprache wählen">
+            <button
+              id="lang-de"
+              type="button"
+              class="lang-btn is-active"
+              data-lang="de"
+              aria-pressed="true"
+            >
+              DE
+            </button>
+            <button id="lang-en" type="button" class="lang-btn" data-lang="en" aria-pressed="false">
+              EN
+            </button>
+          </div>
+
+          <a
+            class="btn btn-glass btn-sm"
+            href="https://github.com/samstone86/Leonardo-PreCut"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+              />
+            </svg>
+            <span data-i18n="nav.github">GitHub</span>
+          </a>
+
+          <a
+            class="btn btn-primary btn-sm"
+            href="https://github.com/samstone86/Leonardo-PreCut/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="nav.downloadCta"
+          >
+            Download
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section id="top" class="hero section">
+        <div class="container hero-inner">
+          <div class="hero-mark">
+            <img
+              class="hero-logo"
+              src="./assets/logo.png"
+              alt="Leonardo PreCut Studio Icon"
+              width="92"
+              height="92"
+              fetchpriority="high"
+            />
+          </div>
+
+          <p class="eyebrow-badge" data-i18n="hero.eyebrow">
+            Open Source · Windows &amp; macOS · 100 % Offline
+          </p>
+
+          <h1 class="hero-title">
+            <span data-i18n="hero.titleLine1">Vom Urlaubs-Chaos zum</span>
+            <span class="text-gradient" data-i18n="hero.titleAccent">
+              DaVinci-Resolve-Rohschnitt in Minuten.
+            </span>
+          </h1>
+
+          <p class="hero-lead" data-i18n="hero.lead">
+            Leonardo PreCut analysiert Drohnen-, Actioncam- und Smartphone-Clips komplett lokal auf
+            deinem Rechner, korrigiert Kamera-Zeitversätze, setzt J/L-Cuts sowie Musik-Ducking und
+            übergibt eine saubere FCPXML-1.9-Timeline an DaVinci Resolve 21 Free.
+          </p>
+
+          <div class="hero-actions">
+            <a
+              class="btn btn-primary btn-lg"
+              href="https://github.com/samstone86/Leonardo-PreCut/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span data-i18n="hero.ctaDownload">Download für Windows &amp; macOS</span>
+            </a>
+
+            <a
+              class="btn btn-glass btn-lg"
+              href="https://github.com/samstone86/Leonardo-PreCut"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+                />
+              </svg>
+              <span data-i18n="hero.ctaGithub">Auf GitHub ansehen</span>
+            </a>
+          </div>
+
+          <ul class="trust-pills" aria-label="Kernvorteile">
+            <li class="trust-pill">
+              <span class="pill-dot pill-dot-teal" aria-hidden="true"></span>
+              <span data-i18n="hero.trust1">100 % Lokal &amp; Offline</span>
+            </li>
+            <li class="trust-pill">
+              <span class="pill-dot pill-dot-cyan" aria-hidden="true"></span>
+              <span data-i18n="hero.trust2">DaVinci Resolve 21 Free</span>
+            </li>
+            <li class="trust-pill">
+              <span class="pill-dot pill-dot-gold" aria-hidden="true"></span>
+              <span data-i18n="hero.trust3">MIT + LGPL-FFmpeg</span>
+            </li>
+            <li class="trust-pill">
+              <span class="pill-dot pill-dot-teal" aria-hidden="true"></span>
+              <span data-i18n="hero.trust4">Kein Abo</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="section demo-section">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-eyebrow" data-i18n="demo.eyebrow">Live Workflow Studio Preview</p>
+            <h2 class="section-title" data-i18n="demo.title">
+              5 Schritte vom Rohmaterial zur fertigen Resolve-Timeline
+            </h2>
+            <p class="section-subtitle" data-i18n="demo.subtitle">
+              Klicke dich durch den interaktiven Ablauf oder beobachte, wie Leonardo PreCut deine
+              Clips automatisch prüft, synchronisiert und schneidet.
+            </p>
+          </div>
+
+          <div id="workflow-demo" class="studio-window glass-panel-strong">
+            <div class="studio-window-bar">
+              <div class="window-dots" aria-hidden="true">
+                <span class="window-dot dot-red"></span>
+                <span class="window-dot dot-amber"></span>
+                <span class="window-dot dot-teal"></span>
+              </div>
+
+              <div class="window-title" data-i18n="demo.windowTitle">
+                Leonardo PreCut — Studio Preview
+              </div>
+
+              <div class="window-controls">
+                <span class="window-badge" data-i18n="demo.windowBadge">FCPXML 1.9 · 4K</span>
+                <button
+                  id="demo-play-toggle"
+                  type="button"
+                  class="btn btn-glass btn-xs"
+                  aria-label="Automatischen Ablauf pausieren"
+                >
+                  <span data-i18n="demo.pause">Pause</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="demo-tabs-wrap">
+              <div class="demo-tabs" role="tablist" aria-label="Workflow-Schritte">
+                <button
+                  id="demo-tab-0"
+                  type="button"
+                  role="tab"
+                  class="demo-step-btn is-active"
+                  data-step="0"
+                  aria-selected="true"
+                  aria-controls="demo-stage"
+                >
+                  <span class="step-num">01</span>
+                  <span data-i18n="demo.tab0">Import</span>
+                </button>
+                <button
+                  id="demo-tab-1"
+                  type="button"
+                  role="tab"
+                  class="demo-step-btn"
+                  data-step="1"
+                  aria-selected="false"
+                  aria-controls="demo-stage"
+                  tabindex="-1"
+                >
+                  <span class="step-num">02</span>
+                  <span data-i18n="demo.tab1">Analyse</span>
+                </button>
+                <button
+                  id="demo-tab-2"
+                  type="button"
+                  role="tab"
+                  class="demo-step-btn"
+                  data-step="2"
+                  aria-selected="false"
+                  aria-controls="demo-stage"
+                  tabindex="-1"
+                >
+                  <span class="step-num">03</span>
+                  <span data-i18n="demo.tab2">Kamera-Sync</span>
+                </button>
+                <button
+                  id="demo-tab-3"
+                  type="button"
+                  role="tab"
+                  class="demo-step-btn"
+                  data-step="3"
+                  aria-selected="false"
+                  aria-controls="demo-stage"
+                  tabindex="-1"
+                >
+                  <span class="step-num">04</span>
+                  <span data-i18n="demo.tab3">Timeline &amp; Audio</span>
+                </button>
+                <button
+                  id="demo-tab-4"
+                  type="button"
+                  role="tab"
+                  class="demo-step-btn"
+                  data-step="4"
+                  aria-selected="false"
+                  aria-controls="demo-stage"
+                  tabindex="-1"
+                >
+                  <span class="step-num">05</span>
+                  <span data-i18n="demo.tab4">Resolve Export</span>
+                </button>
+              </div>
+
+              <div class="demo-progress-track" aria-hidden="true">
+                <div id="demo-progress-bar" class="demo-progress-fill"></div>
+              </div>
+            </div>
+
+            <div
+              id="demo-stage"
+              class="demo-stage"
+              role="tabpanel"
+              aria-labelledby="demo-tab-0"
+              aria-live="polite"
+            >
+              <noscript>
+                <p class="noscript-note">
+                  Aktiviere JavaScript, um die interaktive 5-Schritte-Studio-Vorschau von Leonardo
+                  PreCut zu erleben.
+                </p>
+              </noscript>
+            </div>
+
+            <div class="demo-footer">
+              <p id="demo-caption" class="demo-caption" data-i18n="demo.initialCaption">
+                Rohmaterial von Drohne, Actioncam, Smartphone und Kamera in einem Ordner einlesen —
+                ganz ohne Cloud-Upload.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section features-section">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-eyebrow" data-i18n="features.eyebrow">Studio-Funktionen</p>
+            <h2 class="section-title" data-i18n="features.title">
+              Gebaut für echte Multi-Kamera-Reiseprojekte
+            </h2>
+            <p class="section-subtitle" data-i18n="features.subtitle">
+              Jede Funktion spart Stunden bei der Vorsortierung und bereitet eine saubere,
+              nicht-destruktive Schnittbasis für dein finales Grading vor.
+            </p>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card glass-panel">
+              <div class="bento-top">
+                <div class="bento-icon icon-teal" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15.5 14" />
+                    <path d="M4.5 4.5 2 7" />
+                    <path d="M19.5 4.5 22 7" />
+                  </svg>
+                </div>
+                <span class="bento-tag" data-i18n="features.f1.tag">UTC-Sync</span>
+              </div>
+              <h3 class="bento-title" data-i18n="features.f1.title">Multi-Kamera-Zeitversatz</h3>
+              <p class="bento-desc" data-i18n="features.f1.desc">
+                Erkennt falsch eingestellte Kamerauhren (z. B. Drohne in UTC, GoPro oder Handy mit
+                Sommerzeit-Versatz) und rückt alle Clips wieder exakt in chronologische Reihenfolge.
+              </p>
+            </article>
+
+            <article class="bento-card glass-panel">
+              <div class="bento-top">
+                <div class="bento-icon icon-cyan" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                    <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                    <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                    <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                    <line x1="6" y1="12" x2="18" y2="12" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </div>
+                <span class="bento-tag" data-i18n="features.f2.tag">Lokal &amp; Schnell</span>
+              </div>
+              <h3 class="bento-title" data-i18n="features.f2.title">
+                Lokale Bild- &amp; Tonanalyse
+              </h3>
+              <p class="bento-desc" data-i18n="features.f2.desc">
+                Bewertet Schärfe, Verwacklung, Sprachanteile und störende End-Klicks direkt über
+                lokales FFmpeg — unscharfe oder verwackelte Takes werden automatisch markiert.
+              </p>
+            </article>
+
+            <article class="bento-card glass-panel">
+              <div class="bento-top">
+                <div class="bento-icon icon-gold" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="16 3 21 3 21 8" />
+                    <line x1="4" y1="20" x2="21" y2="3" />
+                    <polyline points="21 16 21 21 16 21" />
+                    <line x1="15" y1="15" x2="21" y2="21" />
+                    <line x1="4" y1="4" x2="9" y2="9" />
+                  </svg>
+                </div>
+                <span class="bento-tag" data-i18n="features.f3.tag">Cutdown</span>
+              </div>
+              <h3 class="bento-title" data-i18n="features.f3.title">
+                Abwechslungsregeln &amp; Ziel-Länge
+              </h3>
+              <p class="bento-desc" data-i18n="features.f3.desc">
+                Verhindert monotone Clip-Serien durch GPS-Clustering und Thumbnail-Ähnlichkeit. Im
+                Cutdown-Modus wählt PreCut automatisch die stärksten Szenen für deine Ziel-Länge.
+              </p>
+            </article>
+
+            <article class="bento-card glass-panel">
+              <div class="bento-top">
+                <div class="bento-icon icon-gold" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M9 18V5l12-2v13" />
+                    <circle cx="6" cy="18" r="3" />
+                    <circle cx="18" cy="16" r="3" />
+                  </svg>
+                </div>
+                <span class="bento-tag" data-i18n="features.f4.tag">Audio-Mix</span>
+              </div>
+              <h3 class="bento-title" data-i18n="features.f4.title">
+                J/L-Cuts, Musik-Ducking &amp; Beat-Sync
+              </h3>
+              <p class="bento-desc" data-i18n="features.f4.desc">
+                Sanfte Audio-Überhänge bei Übergängen, automatische Musik-Absenkung mit Rampen unter
+                Sprache, Anti-Klick-Fades und optionales Einrasten der Schnitte auf erkannte Beats.
+              </p>
+            </article>
+
+            <article class="bento-card glass-panel">
+              <div class="bento-top">
+                <div class="bento-icon icon-teal" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <line x1="2" y1="13" x2="22" y2="13" />
+                    <line x1="9" y1="13" x2="9" y2="20" />
+                    <line x1="15" y1="13" x2="15" y2="20" />
+                  </svg>
+                </div>
+                <span class="bento-tag" data-i18n="features.f5.tag">60 FPS UI</span>
+              </div>
+              <h3 class="bento-title" data-i18n="features.f5.title">
+                100vh Canvas-Timeline &amp; Dual-Video-Vorschau
+              </h3>
+              <p class="bento-desc" data-i18n="features.f5.desc">
+                Flüssiges Arbeiten selbst mit 300+ Clips dank Canvas-Rendering, Hardware-Proxys,
+                J/K/L-Shuttle, präzisem Trimmen und vollständigem Undo/Redo.
+              </p>
+            </article>
+
+            <article class="bento-card glass-panel">
+              <div class="bento-top">
+                <div class="bento-icon icon-cyan" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <polyline points="10 13 8 15 10 17" />
+                    <polyline points="14 13 16 15 14 17" />
+                  </svg>
+                </div>
+                <span class="bento-tag" data-i18n="features.f6.tag">FCPXML 1.9</span>
+              </div>
+              <h3 class="bento-title" data-i18n="features.f6.title">
+                Framegenauer FCPXML-1.9-Export
+              </h3>
+              <p class="bento-desc" data-i18n="features.f6.desc">
+                Exportiert eine normgerechte FCPXML-1.9-Timeline direkt für DaVinci Resolve 21 Free
+                — inklusive Kapitel-Markern, J/L-Cuts und flexiblen Ducking-Fallback-Modi.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="resolve" class="section resolve-section">
+        <div class="container">
+          <div class="resolve-callout glass-panel-strong">
+            <div class="resolve-copy">
+              <p class="section-eyebrow" data-i18n="resolve.eyebrow">
+                Nahtlose Übergabe · DaVinci Resolve 21 Free
+              </p>
+              <h2 class="section-title resolve-title" data-i18n="resolve.title">
+                Direkt weiterarbeiten — ohne Neukodierung, ohne Qualitätsverlust
+              </h2>
+              <p class="resolve-lead" data-i18n="resolve.lead">
+                Leonardo PreCut ersetzt dein Schnittprogramm nicht, sondern nimmt dir die
+                zeitraubende Fleißarbeit ab. Ein Import in DaVinci Resolve und deine komplette
+                Rohschnitt-Timeline steht bereit für Feinschnitt, Color Grading und Export.
+              </p>
+
+              <ul class="resolve-list">
+                <li>
+                  <span class="resolve-bullet" aria-hidden="true"></span>
+                  <div>
+                    <strong data-i18n="resolve.p1.title">
+                      Originaldateien bleiben unangetastet
+                    </strong>
+                    <p data-i18n="resolve.p1.desc">
+                      Die FCPXML-Datei verweist direkt auf deine originalen 4K/10-Bit-Kameradateien
+                      — kein doppelter Speicherbedarf, kein Transcoding-Verlust.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span class="resolve-bullet" aria-hidden="true"></span>
+                  <div>
+                    <strong data-i18n="resolve.p2.title">
+                      Sichere Ducking-Fallbacks für Resolve
+                    </strong>
+                    <p data-i18n="resolve.p2.desc">
+                      Wähle zwischen Volume-Keyframes, geteilten Musik-Segmenten + Markern oder
+                      reinen Ducking-Markern — maximal kompatibel mit jedem Resolve-Setup.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span class="resolve-bullet" aria-hidden="true"></span>
+                  <div>
+                    <strong data-i18n="resolve.p3.title">100 % Offline ohne Cloud-Upload</strong>
+                    <p data-i18n="resolve.p3.desc">
+                      Keine Kontopflicht, keine Telemetrie, keine hochgeladenen Familien- oder
+                      Reisevideos. Alles bleibt auf deiner Festplatte.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <aside class="resolve-spec glass-panel" aria-label="Export-Spezifikation">
+              <div class="resolve-spec-header">
+                <span class="spec-title" data-i18n="resolve.specTitle">Export-Profil</span>
+                <span class="spec-badge" data-i18n="resolve.specBadge">Resolve 21 Ready</span>
+              </div>
+
+              <dl class="spec-list">
+                <div class="spec-row">
+                  <dt data-i18n="resolve.spec1.label">Austauschformat</dt>
+                  <dd data-i18n="resolve.spec1.value">FCPXML 1.9 (framegenau)</dd>
+                </div>
+                <div class="spec-row">
+                  <dt data-i18n="resolve.spec2.label">Spur-Layout</dt>
+                  <dd data-i18n="resolve.spec2.value">V1 Video · A1 Dialog · A2 Musik</dd>
+                </div>
+                <div class="spec-row">
+                  <dt data-i18n="resolve.spec3.label">Ducking-Modi</dt>
+                  <dd data-i18n="resolve.spec3.value">
+                    Keyframes / Segmente + Marker / Nur Marker
+                  </dd>
+                </div>
+                <div class="spec-row">
+                  <dt data-i18n="resolve.spec4.label">Video-Engine</dt>
+                  <dd data-i18n="resolve.spec4.value">LGPL-FFmpeg Sidecar (lokal)</dd>
+                </div>
+              </dl>
+
+              <p class="spec-note" data-i18n="resolve.specNote">
+                Kompatibel mit DaVinci Resolve 21 Free &amp; Studio auf Windows und macOS.
+              </p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section id="download" class="section download-section">
+        <div class="container">
+          <div class="download-banner glass-panel-strong">
+            <p class="section-eyebrow" data-i18n="download.eyebrow">Kostenlos &amp; Open Source</p>
+            <h2 class="section-title" data-i18n="download.title">
+              Hol dir Leonardo PreCut für deinen Rechner
+            </h2>
+            <p class="section-subtitle" data-i18n="download.subtitle">
+              Fertige Installer für Windows und macOS direkt aus den GitHub Releases — inklusive
+              vorbereiteter LGPL-FFmpeg-Sidecars.
+            </p>
+
+            <div class="download-grid">
+              <a
+                class="download-card glass-panel"
+                href="https://github.com/samstone86/Leonardo-PreCut/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span class="download-os-icon icon-cyan" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                      d="M3 5.5 10.5 4.4v7.1H3V5.5Zm8.5-1.2L21 3v8.5h-9.5V4.3ZM3 12.5h7.5v7.1L3 18.5v-6Zm8.5 0H21V21l-9.5-1.3v-7.2Z"
+                    />
+                  </svg>
+                </span>
+                <span class="download-card-text">
+                  <strong data-i18n="download.win.label">Windows x64</strong>
+                  <span data-i18n="download.win.sub">Installer (MSI / NSIS)</span>
+                </span>
+              </a>
+
+              <a
+                class="download-card glass-panel"
+                href="https://github.com/samstone86/Leonardo-PreCut/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span class="download-os-icon icon-teal" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                      d="M16.365 12.43c-.02-2.06 1.68-3.05 1.755-3.1-.96-1.4-2.45-1.59-2.98-1.61-1.26-.13-2.48.75-3.12.75-.65 0-1.63-.73-2.69-.71-1.38.02-2.66.81-3.37 2.05-1.45 2.51-.37 6.22 1.03 8.25.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.62.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.11-2.27 1.13-2.33-.03-.01-2.24-.86-2.26-3.34Zm-2.05-6.12c.57-.7.96-1.66.85-2.63-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.6-.87 2.54.92.07 1.87-.47 2.44-1.15Z"
+                    />
+                  </svg>
+                </span>
+                <span class="download-card-text">
+                  <strong data-i18n="download.macArm.label">macOS Apple Silicon</strong>
+                  <span data-i18n="download.macArm.sub">Universal / M1–M4 (DMG)</span>
+                </span>
+              </a>
+
+              <a
+                class="download-card glass-panel"
+                href="https://github.com/samstone86/Leonardo-PreCut/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span class="download-os-icon icon-gold" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                      d="M16.365 12.43c-.02-2.06 1.68-3.05 1.755-3.1-.96-1.4-2.45-1.59-2.98-1.61-1.26-.13-2.48.75-3.12.75-.65 0-1.63-.73-2.69-.71-1.38.02-2.66.81-3.37 2.05-1.45 2.51-.37 6.22 1.03 8.25.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.62.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.11-2.27 1.13-2.33-.03-.01-2.24-.86-2.26-3.34Zm-2.05-6.12c.57-.7.96-1.66.85-2.63-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.6-.87 2.54.92.07 1.87-.47 2.44-1.15Z"
+                    />
+                  </svg>
+                </span>
+                <span class="download-card-text">
+                  <strong data-i18n="download.macIntel.label">macOS Intel</strong>
+                  <span data-i18n="download.macIntel.sub">x86_64 (DMG)</span>
+                </span>
+              </a>
+            </div>
+
+            <div class="download-footer">
+              <a
+                class="btn btn-glass btn-lg"
+                href="https://github.com/samstone86/Leonardo-PreCut"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2Z"
+                  />
+                </svg>
+                <span data-i18n="download.githubCta">Quellcode &amp; Star auf GitHub</span>
+              </a>
+              <p class="download-note" data-i18n="download.note">
+                MIT-Lizenz · Gebaut mit Tauri 2, Rust, Vue 3 und LGPL-FFmpeg.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img
+            class="brand-logo"
+            src="./assets/logo.png"
+            alt="Leonardo PreCut Logo"
+            width="32"
+            height="32"
+            loading="lazy"
+            decoding="async"
+          />
+          <div>
+            <div class="brand-name">Leonardo <span>PreCut</span></div>
+            <p class="footer-tagline" data-i18n="footer.tagline">
+              Lokaler Reisevideo-Rohschnitt für DaVinci Resolve 21.
+            </p>
+          </div>
+        </div>
+
+        <p class="footer-license" data-i18n="footer.license">
+          Open Source unter MIT-Lizenz · Medienverarbeitung via LGPL-FFmpeg.
+        </p>
+
+        <nav class="footer-links" aria-label="Projekt-Links">
+          <a
+            href="https://github.com/samstone86/Leonardo-PreCut"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footer.repo"
+          >
+            GitHub Repository
+          </a>
+          <a
+            href="https://github.com/samstone86/Leonardo-PreCut/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footer.releases"
+          >
+            Releases
+          </a>
+          <a
+            href="https://github.com/samstone86/Leonardo-PreCut/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footer.issues"
+          >
+            Issues &amp; Feedback
+          </a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
