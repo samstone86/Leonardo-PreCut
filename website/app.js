@@ -992,6 +992,25 @@
   }
 
   /**
+   * Keep the active tab button horizontally visible inside `.demo-tabs`
+   * on narrow screens without ever scrolling the page viewport.
+   * @param {HTMLElement} btn
+   */
+  function scrollTabIntoContainer(btn) {
+    const container = btn.parentElement;
+    if (!container || container.scrollWidth <= container.clientWidth) {
+      return;
+    }
+    const containerRect = container.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    if (btnRect.left < containerRect.left) {
+      container.scrollLeft += btnRect.left - containerRect.left;
+    } else if (btnRect.right > containerRect.right) {
+      container.scrollLeft += btnRect.right - containerRect.right;
+    }
+  }
+
+  /**
    * Render the active step into `#demo-stage` and update `#demo-caption` & tabs.
    * @param {number} stepIndex
    */
@@ -1004,8 +1023,8 @@
       btn.classList.toggle('is-active', isActive);
       btn.setAttribute('aria-selected', String(isActive));
       btn.setAttribute('tabindex', isActive ? '0' : '-1');
-      if (isActive && typeof btn.scrollIntoView === 'function') {
-        btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (isActive) {
+        scrollTabIntoContainer(btn);
       }
     });
 
@@ -1166,7 +1185,7 @@
         if (nextIndex >= 0) {
           event.preventDefault();
           selectStep(nextIndex);
-          dom.stepButtons[nextIndex].focus();
+          dom.stepButtons[nextIndex].focus({ preventScroll: true });
         }
       });
     });
