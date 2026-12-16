@@ -206,14 +206,18 @@
 
           <div id="workflow-demo" class="studio-window glass-panel-strong">
             <div class="studio-window-bar">
-              <div class="window-dots" aria-hidden="true">
-                <span class="window-dot dot-red"></span>
-                <span class="window-dot dot-amber"></span>
-                <span class="window-dot dot-teal"></span>
-              </div>
-
-              <div class="window-title" data-i18n="demo.windowTitle">
-                Leonardo PreCut — Studio Preview
+              <div class="window-title-group">
+                <img
+                  class="window-app-icon"
+                  src="./assets/logo.png"
+                  alt=""
+                  width="20"
+                  height="20"
+                  aria-hidden="true"
+                />
+                <span class="window-title" data-i18n="demo.windowTitle">
+                  Leonardo PreCut — Alpen-Reise 2026
+                </span>
               </div>
 
               <div class="window-controls">
@@ -231,87 +235,224 @@
               </div>
             </div>
 
-            <div class="demo-tabs-wrap">
-              <div class="demo-tabs" role="tablist" aria-label="Workflow-Schritte">
-                <button
-                  id="demo-tab-0"
-                  type="button"
-                  role="tab"
-                  class="demo-step-btn is-active"
-                  data-step="0"
-                  aria-selected="true"
-                >
-                  <span class="step-num">01</span>
-                  <span data-i18n="demo.tab0">Import</span>
-                </button>
-                <button
-                  id="demo-tab-1"
-                  type="button"
-                  role="tab"
-                  class="demo-step-btn"
-                  data-step="1"
-                  aria-selected="false"
-                  tabindex="-1"
-                >
-                  <span class="step-num">02</span>
-                  <span data-i18n="demo.tab1">Analyse &amp; Whisper</span>
-                </button>
-                <button
-                  id="demo-tab-2"
-                  type="button"
-                  role="tab"
-                  class="demo-step-btn"
-                  data-step="2"
-                  aria-selected="false"
-                  tabindex="-1"
-                >
-                  <span class="step-num">03</span>
-                  <span data-i18n="demo.tab2">Kamera-Sync</span>
-                </button>
-                <button
-                  id="demo-tab-3"
-                  type="button"
-                  role="tab"
-                  class="demo-step-btn"
-                  data-step="3"
-                  aria-selected="false"
-                  tabindex="-1"
-                >
-                  <span class="step-num">04</span>
-                  <span data-i18n="demo.tab3">Timeline &amp; Audio</span>
-                </button>
-                <button
-                  id="demo-tab-4"
-                  type="button"
-                  role="tab"
-                  class="demo-step-btn"
-                  data-step="4"
-                  aria-selected="false"
-                  tabindex="-1"
-                >
-                  <span class="step-num">05</span>
-                  <span data-i18n="demo.tab4">Resolve Export</span>
-                </button>
-              </div>
-
-              <div class="demo-progress-track" aria-hidden="true">
-                <div id="demo-progress-bar" class="demo-progress-fill"></div>
-              </div>
+            <div class="demo-progress-track" aria-hidden="true">
+              <div id="demo-progress-bar" class="demo-progress-fill"></div>
             </div>
 
-            <div
-              id="demo-stage"
-              class="demo-stage"
-              role="tabpanel"
-              aria-labelledby="demo-tab-0"
-              aria-live="polite"
-            >
-              <noscript>
-                <p class="noscript-note">
-                  Aktiviere JavaScript, um die interaktive 5-Schritte-Studio-Vorschau von Leonardo
-                  PreCut zu erleben.
-                </p>
-              </noscript>
+            <div class="app-shell">
+              <aside class="app-sidebar" aria-label="Leonardo PreCut Navigation">
+                <div class="app-sidebar-brand">
+                  <img
+                    class="app-sidebar-logo"
+                    src="./assets/logo.png"
+                    alt=""
+                    width="28"
+                    height="28"
+                    aria-hidden="true"
+                  />
+                  <div class="app-sidebar-brand-text">
+                    <strong>Leonardo PreCut</strong>
+                    <span data-i18n="demo.sidebarSub">Studio Workspace</span>
+                  </div>
+                </div>
+
+                <div class="app-project-chip">
+                  <div class="app-project-chip-row">
+                    <span class="app-project-dot" aria-hidden="true"></span>
+                    <strong data-i18n="demo.projectName">Alpen-Reise 2026</strong>
+                  </div>
+                  <span class="app-project-meta" data-i18n="demo.projectMeta">
+                    48 Clips · 4K 25fps
+                  </span>
+                </div>
+
+                <div
+                  class="demo-tabs app-nav"
+                  role="tablist"
+                  aria-label="Leonardo PreCut Arbeitsschritte"
+                >
+                  <button
+                    id="demo-tab-0"
+                    type="button"
+                    role="tab"
+                    class="demo-step-btn is-active"
+                    data-step="0"
+                    aria-selected="true"
+                  >
+                    <svg
+                      class="app-nav-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"
+                      />
+                      <path d="M2 13h10" />
+                      <path d="m9 16 3-3-3-3" />
+                    </svg>
+                    <span class="step-num">1.</span>
+                    <span class="app-nav-label" data-i18n="demo.tab0">Import</span>
+                    <span class="app-nav-check" aria-hidden="true">✓</span>
+                  </button>
+
+                  <button
+                    id="demo-tab-1"
+                    type="button"
+                    role="tab"
+                    class="demo-step-btn"
+                    data-step="1"
+                    aria-selected="false"
+                    tabindex="-1"
+                  >
+                    <svg
+                      class="app-nav-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect width="7" height="7" x="3" y="3" rx="1" />
+                      <rect width="7" height="7" x="14" y="3" rx="1" />
+                      <rect width="7" height="7" x="14" y="14" rx="1" />
+                      <rect width="7" height="7" x="3" y="14" rx="1" />
+                    </svg>
+                    <span class="step-num">2.</span>
+                    <span class="app-nav-label" data-i18n="demo.tab1">Sichten &amp; Sync</span>
+                    <span class="app-nav-check" aria-hidden="true">✓</span>
+                  </button>
+
+                  <button
+                    id="demo-tab-2"
+                    type="button"
+                    role="tab"
+                    class="demo-step-btn"
+                    data-step="2"
+                    aria-selected="false"
+                    tabindex="-1"
+                  >
+                    <svg
+                      class="app-nav-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <line x1="21" x2="14" y1="4" y2="4" />
+                      <line x1="10" x2="3" y1="4" y2="4" />
+                      <line x1="21" x2="12" y1="12" y2="12" />
+                      <line x1="8" x2="3" y1="12" y2="12" />
+                      <line x1="21" x2="16" y1="20" y2="20" />
+                      <line x1="12" x2="3" y1="20" y2="20" />
+                      <line x1="14" x2="14" y1="2" y2="6" />
+                      <line x1="8" x2="8" y1="10" y2="14" />
+                      <line x1="16" x2="16" y1="18" y2="22" />
+                    </svg>
+                    <span class="step-num">3.</span>
+                    <span class="app-nav-label" data-i18n="demo.tab2">Schnittregeln</span>
+                    <span class="app-nav-check" aria-hidden="true">✓</span>
+                  </button>
+
+                  <button
+                    id="demo-tab-3"
+                    type="button"
+                    role="tab"
+                    class="demo-step-btn"
+                    data-step="3"
+                    aria-selected="false"
+                    tabindex="-1"
+                  >
+                    <svg
+                      class="app-nav-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect width="18" height="18" x="3" y="3" rx="2" />
+                      <path d="M7 3v18" />
+                      <path d="M3 7.5h4" />
+                      <path d="M3 12h18" />
+                      <path d="M3 16.5h4" />
+                      <path d="M17 3v18" />
+                      <path d="M17 7.5h4" />
+                      <path d="M17 16.5h4" />
+                    </svg>
+                    <span class="step-num">4.</span>
+                    <span class="app-nav-label" data-i18n="demo.tab3">Timeline &amp; Musik</span>
+                    <span class="app-nav-check" aria-hidden="true">✓</span>
+                  </button>
+
+                  <button
+                    id="demo-tab-4"
+                    type="button"
+                    role="tab"
+                    class="demo-step-btn"
+                    data-step="4"
+                    aria-selected="false"
+                    tabindex="-1"
+                  >
+                    <svg
+                      class="app-nav-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                      <polyline points="16 6 12 2 8 6" />
+                      <line x1="12" x2="12" y1="2" y2="15" />
+                    </svg>
+                    <span class="step-num">5.</span>
+                    <span class="app-nav-label" data-i18n="demo.tab4">Export</span>
+                    <span class="app-nav-check" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+
+                <div class="app-sidebar-footer" aria-hidden="true">
+                  <div class="app-status-pill">
+                    <span class="app-status-dot"></span>
+                    <span data-i18n="demo.ffmpegReady">FFmpeg bereit</span>
+                  </div>
+                  <div class="app-status-pill app-status-pill-muted">
+                    <span data-i18n="demo.sidebarLang">Deutsch</span>
+                    <span class="app-sidebar-version">v0.1.36</span>
+                  </div>
+                </div>
+              </aside>
+
+              <div class="app-workspace">
+                <div
+                  id="demo-stage"
+                  class="demo-stage"
+                  role="tabpanel"
+                  aria-labelledby="demo-tab-0"
+                  aria-live="polite"
+                >
+                  <noscript>
+                    <p class="noscript-note">
+                      Aktiviere JavaScript, um die interaktive 5-Schritte-Studio-Vorschau von
+                      Leonardo PreCut zu erleben.
+                    </p>
+                  </noscript>
+                </div>
+              </div>
             </div>
 
             <div class="demo-footer">

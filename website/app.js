@@ -37,29 +37,34 @@
       'demo.title': '5 Schritte vom Rohmaterial zur fertigen Resolve-Timeline',
       'demo.subtitle':
         'Klicke dich durch den interaktiven Ablauf oder beobachte, wie Leonardo PreCut deine Clips automatisch prüft, synchronisiert und schneidet.',
-      'demo.windowTitle': 'Leonardo PreCut — Studio Preview',
+      'demo.windowTitle': 'Leonardo PreCut — Alpen-Reise 2026',
       'demo.windowBadge': 'FCPXML 1.9 · SRT · 4K',
+      'demo.sidebarSub': 'Studio Workspace',
+      'demo.projectName': 'Alpen-Reise 2026',
+      'demo.projectMeta': '48 Clips · 4K 25fps',
+      'demo.ffmpegReady': 'FFmpeg bereit',
+      'demo.sidebarLang': 'Deutsch',
       'demo.play': 'Abspielen',
       'demo.pause': 'Pause',
       'demo.playAria': 'Automatischen Ablauf abspielen',
       'demo.pauseAria': 'Automatischen Ablauf pausieren',
       'demo.tab0': 'Import',
-      'demo.tab1': 'Analyse & Whisper',
-      'demo.tab2': 'Kamera-Sync',
-      'demo.tab3': 'Timeline & Audio',
-      'demo.tab4': 'Resolve Export',
+      'demo.tab1': 'Sichten & Sync',
+      'demo.tab2': 'Schnittregeln',
+      'demo.tab3': 'Timeline & Musik',
+      'demo.tab4': 'Export',
       'demo.initialCaption':
-        'Rohmaterial von Drohne, Actioncam, Smartphone und Kamera in einem Ordner einlesen — ganz ohne Cloud-Upload.',
+        '1. Import: Projekt anlegen und Rohmaterial von Drohne, Actioncam, Smartphone oder einer Resolve-FCPXML direkt lokal einlesen.',
       'demo.step0.caption':
-        '1. Import: Rohmaterial von Drohne, Smartphone, Actioncam und Kamera landet direkt im lokalen Medienpool — ganz ohne Cloud-Upload.',
+        '1. Import: Rohmaterial von Drohne, Smartphone, Actioncam und Kamera landet im lokalen Medienpool — oder direkt aus einer bestehenden Resolve-Timeline.',
       'demo.step1.caption':
-        '2. Analyse & Whisper: Schärfe, Verwacklung, Belichtung und Sprache werden lokal bewertet. whisper.cpp transkribiert O-Ton offline und schneidet Füllwörter („ähm“) sowie Pausen weg.',
+        '2. Sichten & Sync: Lokale Bild-, Ton- und Whisper-Analyse bewertet jeden Clip, streicht Füllwörter („ähm“) und korrigiert Kamera-Zeitversätze (z. B. Drohne +2h).',
       'demo.step2.caption':
-        '3. Kamera-Zeitversatz (Sync): Abweichende UTC- oder Zeitzonen-Uhren (z. B. Drohne −2h) werden automatisch erkannt und chronologisch exakt ausgerichtet.',
+        '3. Schnittregeln: Ziel-Länge, Abwechslungs-Presets, J/L-Cuts, Musik-Ducking, Beat-Sync und Whisper-Füllwort-Trimming zentral konfigurieren.',
       'demo.step3.caption':
-        '4. Timeline, J/L-Cuts, Beats & Ducking: Automatische J/L-Audio-Überhänge, Beat-Sync-Einrasten und weiche −18 dB Musik-Ducking-Rampen unter jeder Sprachpassage.',
+        '4. Timeline & Musik: Echtes NLE-Studio mit Dual-Video-Monitor (J/K/L), Inspector und 60-FPS-Spuren für V1 Video, A1 J/L-Dialog und A2 Musik-Ducking.',
       'demo.step4.caption':
-        '5. FCPXML 1.9 + SRT → DaVinci Resolve 21: Framegenauer Export mit Originaldateien, J/L-Cuts, Ducking-Kurven, Kapitel-Markern und synchronisierten .srt-Untertiteln — 0 Sekunden Neukodierung.',
+        '5. Export: Framegenaue FCPXML 1.9 inkl. J/L-Cuts, Ducking-Fallbacks, Kapitel-Markern und synchroner .srt-Untertiteldatei für DaVinci Resolve 21 — 0 s Neukodierung.',
       'features.eyebrow': 'Studio-Funktionen',
       'features.title': 'Gebaut für echte Multi-Kamera-Reiseprojekte',
       'features.subtitle':
@@ -145,19 +150,30 @@
       'footer.repo': 'GitHub Repository',
       'footer.releases': 'Releases',
       'footer.issues': 'Issues & Feedback',
-      // Simulator stage UI strings
-      'sim.import.header': 'Medienpool · 4 Kameras erkannt',
-      'sim.import.badge': '100 % Lokal · Kein Upload',
-      'sim.import.cam1Tag': 'Drohne · 4K 60fps',
-      'sim.import.cam1Role': 'Weitwinkel',
-      'sim.import.cam2Tag': '9:16 · 4K 30fps',
-      'sim.import.cam2Role': 'Hochformat',
-      'sim.import.cam3Tag': 'Action · 4K 60fps',
-      'sim.import.cam3Role': 'Handgeführt',
-      'sim.import.cam4Tag': 'Sprache · 4K 25fps',
-      'sim.import.cam4Role': 'O-Ton',
-      'sim.analyze.header': 'Lokale Bild-, Ton- & Whisper-Analyse',
-      'sim.analyze.badge': 'FFmpeg + VAD + whisper.cpp',
+      // Simulator stage UI strings (5 real app views)
+      'sim.import.header': 'Projekt aktiv · Alpen-Reise 2026',
+      'sim.import.sub': 'project-Alpen-Reise-2026.json · .cutcache/ bereit',
+      'sim.import.stat1': '48 Clips',
+      'sim.import.stat2': '4 Kameras',
+      'sim.import.stat3': '100 % analysiert',
+      'sim.import.folderTitle': 'Ordner-Import (Rohmaterial)',
+      'sim.import.folderBadge': 'Rekursiv · FFprobe',
+      'sim.import.folderDesc':
+        'Liest Kamera-, Drohnen-, Smartphone- und Actioncam-Ordner lokal ein — Originaldateien bleiben unangetastet.',
+      'sim.import.progressText': '48 / 48 Clips indiziert & 5 Thumbnails gecacht',
+      'sim.import.resolveTitle': 'Resolve-Timeline laden (FCPXML)',
+      'sim.import.resolveBadge': 'Optional',
+      'sim.import.resolveDesc':
+        'Übernimmt eine vorsortierte Timeline aus DaVinci Resolve 21 inkl. Clip-Reihenfolge, In/Out-Bereichen und FPS.',
+      'sim.import.resolveBtn': 'FCPXML importieren…',
+      'sim.import.nextCta': 'Weiter zu 2. Sichten & Sync →',
+      'sim.review.search': 'Suche im Transkript: „Gipfel“',
+      'sim.review.fAll': 'Alle 48',
+      'sim.review.fFav': 'Favoriten 12',
+      'sim.review.fSpeech': 'Sprache 9',
+      'sim.review.fRejected': 'Aussortiert 6',
+      'sim.review.syncBadge': 'Kamera-Sync: DJI Mini 4 +02:00:00',
+      'sim.review.syncBefore': 'DJI Mini 4 (−02:00 UTC) → +2h synchronisiert',
       'sim.analyze.s1Status': 'Scharf · Stabil',
       'sim.analyze.s2Status': 'Gut belichtet',
       'sim.analyze.s3Status': 'Verwackelt / Aussortiert',
@@ -165,38 +181,70 @@
       'sim.analyze.whisperPrefix': '„Wir stehen hier am Gipfel,',
       'sim.analyze.whisperFiller': 'ähm',
       'sim.analyze.whisperSuffix': 'und der Ausblick ist unglaublich.“',
-      'sim.analyze.whisperBadge': 'Whisper · Füllwort entfernt',
-      'sim.sync.header': 'Multi-Kamera-Zeitversatz',
-      'sim.sync.badge': 'Vorschlag: +02:00:00 erkannt',
-      'sim.sync.beforeLabel': 'DJI Mini 4 · −02:00:00 UTC',
-      'sim.sync.afterLabel': 'Synchronisiert (+2h)',
-      'sim.sync.refLabel': 'Referenz · 14:20',
-      'sim.sync.axisStart': '12:20',
-      'sim.sync.axisMid': '13:20',
-      'sim.sync.axisEnd': '14:20',
-      'sim.timeline.header': 'Timeline · J/L-Cuts, Beats & Ducking',
-      'sim.timeline.badge': '120 BPM · −18 dB Ducking',
+      'sim.analyze.whisperBadge': 'whisper.cpp · Füllwort entfernt',
+      'sim.rules.tab1': 'Schnitt & Abwechslung',
+      'sim.rules.tab2': 'J/L & Musik',
+      'sim.rules.tab3': 'Whisper KI',
+      'sim.rules.preset1': 'Ruhig',
+      'sim.rules.preset2': 'Ausgewogen',
+      'sim.rules.preset3': 'Dynamisch',
+      'sim.rules.s1Label': 'Ziel-Länge (Cutdown)',
+      'sim.rules.s1Val': '03:30 min',
+      'sim.rules.s2Label': 'Min. Schärfe-Score',
+      'sim.rules.s2Val': '65 %',
+      'sim.rules.s3Label': 'J/L-Cut Überhang',
+      'sim.rules.s3Val': '10 Frames',
+      'sim.rules.t1': 'Abwechslungsregeln (GPS & Ähnlichkeit)',
+      'sim.rules.t2': 'Beat-Sync Einrasten (120 BPM)',
+      'sim.rules.t3': 'Whisper Füllwörter & Pausen kürzen',
+      'sim.rules.sumTitle': 'Live-Vorschau Schnittplan',
+      'sim.rules.sumBadge': 'Bereit',
+      'sim.rules.k1Label': 'Ausgewählte Clips',
+      'sim.rules.k1Val': '32 / 48',
+      'sim.rules.k2Label': 'Ziel-Laufzeit',
+      'sim.rules.k2Val': '03:28 min',
+      'sim.rules.k3Label': 'J/L-Audio-Cuts',
+      'sim.rules.k3Val': '14 Schnitte',
+      'sim.rules.k4Label': 'Musik-Ducking',
+      'sim.rules.k4Val': '−18 dB · SRT',
+      'sim.rules.calcCta': 'Schnittplan berechnen',
+      'sim.rules.nextCta': '4. Timeline & Musik →',
+      'sim.timeline.proxyBadge': 'PROXY 960p · SDR',
+      'sim.timeline.clipLabel': 'Sony_A7IV_201.MP4',
+      'sim.timeline.inspTab1': 'Musik',
+      'sim.timeline.inspTab2': 'Clip',
+      'sim.timeline.inspTab3': 'Alternativen',
+      'sim.timeline.inspTrack': 'Musikspur',
+      'sim.timeline.inspTrackVal': 'Alpine_Horizon.mp3',
+      'sim.timeline.inspBpm': 'Tempo / Beats',
+      'sim.timeline.inspBpmVal': '120 BPM · Einrasten',
+      'sim.timeline.inspDuck': 'Sprach-Ducking',
+      'sim.timeline.inspDuckVal': '−18 dB (weiche Rampe)',
+      'sim.timeline.inspJl': 'Aktiver J/L-Versatz',
+      'sim.timeline.inspJlVal': 'J: 10f · L: 12f',
       'sim.timeline.trackV1': 'V1 Video',
-      'sim.timeline.trackA1': 'A1 Dialog',
+      'sim.timeline.trackA1': 'A1 O-Ton',
       'sim.timeline.trackA2': 'A2 Musik',
       'sim.timeline.jlBadge': 'J/L-Cut',
       'sim.timeline.speech': 'Sprache (O-Ton)',
-      'sim.timeline.duckLabel': '−18 dB Ducking',
-      'sim.export.header': 'FCPXML 1.9 + SRT → DaVinci Resolve 21',
-      'sim.export.badge': '0s Neukodierung · Originaldateien',
-      'sim.export.leftTitle': 'Leonardo PreCut Export',
-      'sim.export.opt1': 'J/L-Cuts & Überhänge',
-      'sim.export.opt2': 'Musik & −18 dB Ducking',
-      'sim.export.opt3': 'Kapitel-Marker',
-      'sim.export.opt4': 'SRT-Untertitel (.srt)',
-      'sim.export.rightTitle': 'DaVinci Resolve 21 Timeline',
+      'sim.export.leftTitle': 'Export-Optionen · DaVinci Resolve 21',
+      'sim.export.opt1': 'J/L-Cuts auf separater Audio-Lane',
+      'sim.export.opt2': 'Musikspur & −18 dB Ducking',
+      'sim.export.opt3': 'Kapitel- & Clip-Status-Marker',
+      'sim.export.opt4': 'Synchronisierte SRT-Untertitel (.srt)',
+      'sim.export.fallbackLabel': 'Ducking-Modus',
+      'sim.export.fallbackVal': 'Segmente + Marker',
+      'sim.export.filePath': 'D:/Reisen/Alpen-2026/Alpen-Reise-2026.fcpxml',
+      'sim.export.rightTitle': 'Resolve-21-Timeline-Vorschau',
+      'sim.export.badge': '0 s Neukodierung',
       'sim.export.v1': 'V1',
       'sim.export.a1': 'A1 Dialog',
       'sim.export.a2': 'A2 Musik',
       'sim.export.st1': 'ST1 SRT',
       'sim.export.markerChapter': 'Kapitel 01',
       'sim.export.markerDuck': 'Ducking −18 dB',
-      'sim.export.footerNote': 'FCPXML 1.9 + .srt · Lossless · Originaldateien direkt verknüpft',
+      'sim.export.footerNote': 'Originaldateien direkt verknüpft · FCPXML 1.9 + .srt',
+      'sim.export.exportCta': 'FCPXML 1.9 + SRT exportieren',
     },
     en: {
       pageTitle: 'Leonardo PreCut — Automatic Travel Video Rough Cut for DaVinci Resolve',
@@ -223,29 +271,34 @@
       'demo.title': '5 steps from raw footage to a ready Resolve timeline',
       'demo.subtitle':
         'Click through the interactive workflow or watch how Leonardo PreCut scores, syncs, and assembles your clips automatically.',
-      'demo.windowTitle': 'Leonardo PreCut — Studio Preview',
+      'demo.windowTitle': 'Leonardo PreCut — Alpine Trip 2026',
       'demo.windowBadge': 'FCPXML 1.9 · SRT · 4K',
+      'demo.sidebarSub': 'Studio Workspace',
+      'demo.projectName': 'Alpine Trip 2026',
+      'demo.projectMeta': '48 Clips · 4K 25fps',
+      'demo.ffmpegReady': 'FFmpeg ready',
+      'demo.sidebarLang': 'English',
       'demo.play': 'Play',
       'demo.pause': 'Pause',
       'demo.playAria': 'Play automatic workflow preview',
       'demo.pauseAria': 'Pause automatic workflow preview',
       'demo.tab0': 'Import',
-      'demo.tab1': 'Analyze & Whisper',
-      'demo.tab2': 'Camera Sync',
-      'demo.tab3': 'Timeline & Audio',
-      'demo.tab4': 'Resolve Export',
+      'demo.tab1': 'Review & Sync',
+      'demo.tab2': 'Cut Rules',
+      'demo.tab3': 'Timeline & Music',
+      'demo.tab4': 'Export',
       'demo.initialCaption':
-        'Import footage from drone, action cam, smartphone, and camera from one folder — with zero cloud uploads.',
+        '1. Import: Create a project and ingest footage from drone, action cam, smartphone, or an existing Resolve FCPXML locally.',
       'demo.step0.caption':
-        '1. Import: Footage from drone, phone, action cam, and mirrorless camera drops straight into your local media pool — zero cloud uploads.',
+        '1. Import: Footage from drone, phone, action cam, and mirrorless camera drops into your local media pool — or straight from a Resolve timeline.',
       'demo.step1.caption':
-        '2. Analysis & Whisper: Sharpness, camera shake, exposure, and speech are scored locally. whisper.cpp transcribes dialogue offline and trims filler words ("um") and pauses.',
+        '2. Review & Sync: Local visual, audio, and Whisper analysis scores every clip, trims filler words ("um"), and fixes camera clock offsets (e.g. Drone +2h).',
       'demo.step2.caption':
-        '3. Camera Clock Sync: Mismatched UTC or timezone clocks (e.g. Drone −2h) are detected automatically and aligned to the exact timeline.',
+        '3. Cut Rules: Configure target length, variety presets, J/L-cuts, music ducking, beat sync, and Whisper filler-word trimming in one place.',
       'demo.step3.caption':
-        '4. Timeline, J/L-Cuts, Beats & Ducking: Automatic J/L audio overhangs, beat-grid snapping, and smooth −18 dB music ducking curves under speech.',
+        '4. Timeline & Music: True NLE workspace with dual-video monitor (J/K/L), inspector, and 60 FPS tracks for V1 video, A1 J/L dialogue, and A2 music ducking.',
       'demo.step4.caption':
-        '5. FCPXML 1.9 + SRT → DaVinci Resolve 21: Frame-accurate handoff with original media, J/L-cuts, ducking curves, chapter markers, and synced .srt subtitles — 0 seconds re-encoding.',
+        '5. Export: Frame-accurate FCPXML 1.9 with J/L-cuts, ducking fallbacks, chapter markers, and synced .srt subtitles for DaVinci Resolve 21 — 0s re-encoding.',
       'features.eyebrow': 'Studio Capabilities',
       'features.title': 'Built for real multi-camera travel projects',
       'features.subtitle':
@@ -331,19 +384,30 @@
       'footer.repo': 'GitHub Repository',
       'footer.releases': 'Releases',
       'footer.issues': 'Issues & Feedback',
-      // Simulator stage UI strings
-      'sim.import.header': 'Media Pool · 4 Cameras Detected',
-      'sim.import.badge': '100% Local · No Upload',
-      'sim.import.cam1Tag': 'Drone · 4K 60fps',
-      'sim.import.cam1Role': 'Wide Aerial',
-      'sim.import.cam2Tag': '9:16 · 4K 30fps',
-      'sim.import.cam2Role': 'Vertical',
-      'sim.import.cam3Tag': 'Action · 4K 60fps',
-      'sim.import.cam3Role': 'Handheld',
-      'sim.import.cam4Tag': 'Speech · 4K 25fps',
-      'sim.import.cam4Role': 'Dialogue',
-      'sim.analyze.header': 'Local Visual, Audio & Whisper Analysis',
-      'sim.analyze.badge': 'FFmpeg + VAD + whisper.cpp',
+      // Simulator stage UI strings (5 real app views)
+      'sim.import.header': 'Active Project · Alpine Trip 2026',
+      'sim.import.sub': 'project-Alpine-Trip-2026.json · .cutcache/ ready',
+      'sim.import.stat1': '48 Clips',
+      'sim.import.stat2': '4 Cameras',
+      'sim.import.stat3': '100% analyzed',
+      'sim.import.folderTitle': 'Folder Import (Raw Footage)',
+      'sim.import.folderBadge': 'Recursive · FFprobe',
+      'sim.import.folderDesc':
+        'Scans camera, drone, smartphone, and action cam folders locally — original files remain untouched.',
+      'sim.import.progressText': '48 / 48 clips indexed & 5 thumbnails cached',
+      'sim.import.resolveTitle': 'Load Resolve Timeline (FCPXML)',
+      'sim.import.resolveBadge': 'Optional',
+      'sim.import.resolveDesc':
+        'Imports a pre-sorted timeline from DaVinci Resolve 21 including clip order, in/out ranges, and FPS.',
+      'sim.import.resolveBtn': 'Import FCPXML…',
+      'sim.import.nextCta': 'Continue to 2. Review & Sync →',
+      'sim.review.search': 'Search transcript: “ridge”',
+      'sim.review.fAll': 'All 48',
+      'sim.review.fFav': 'Favorites 12',
+      'sim.review.fSpeech': 'Speech 9',
+      'sim.review.fRejected': 'Culled 6',
+      'sim.review.syncBadge': 'Camera Sync: DJI Mini 4 +02:00:00',
+      'sim.review.syncBefore': 'DJI Mini 4 (−02:00 UTC) → +2h synced',
       'sim.analyze.s1Status': 'Sharp · Stable',
       'sim.analyze.s2Status': 'Well Exposed',
       'sim.analyze.s3Status': 'Shaky / Culled',
@@ -351,38 +415,70 @@
       'sim.analyze.whisperPrefix': '“We are standing at the ridge,',
       'sim.analyze.whisperFiller': 'um',
       'sim.analyze.whisperSuffix': 'and the view is unbelievable.”',
-      'sim.analyze.whisperBadge': 'Whisper · Filler removed',
-      'sim.sync.header': 'Multi-Camera Time Offset',
-      'sim.sync.badge': 'Suggested: +02:00:00 detected',
-      'sim.sync.beforeLabel': 'DJI Mini 4 · −02:00:00 UTC',
-      'sim.sync.afterLabel': 'Synced (+2h)',
-      'sim.sync.refLabel': 'Reference · 14:20',
-      'sim.sync.axisStart': '12:20',
-      'sim.sync.axisMid': '13:20',
-      'sim.sync.axisEnd': '14:20',
-      'sim.timeline.header': 'Timeline · J/L-Cuts, Beats & Ducking',
-      'sim.timeline.badge': '120 BPM · −18 dB Ducking',
+      'sim.analyze.whisperBadge': 'whisper.cpp · Filler removed',
+      'sim.rules.tab1': 'Cuts & Variety',
+      'sim.rules.tab2': 'J/L & Music',
+      'sim.rules.tab3': 'Whisper AI',
+      'sim.rules.preset1': 'Calm',
+      'sim.rules.preset2': 'Balanced',
+      'sim.rules.preset3': 'Dynamic',
+      'sim.rules.s1Label': 'Target Runtime (Cutdown)',
+      'sim.rules.s1Val': '03:30 min',
+      'sim.rules.s2Label': 'Min. Sharpness Score',
+      'sim.rules.s2Val': '65%',
+      'sim.rules.s3Label': 'J/L-Cut Overhang',
+      'sim.rules.s3Val': '10 Frames',
+      'sim.rules.t1': 'Variety Rules (GPS & Similarity)',
+      'sim.rules.t2': 'Beat-Sync Snapping (120 BPM)',
+      'sim.rules.t3': 'Whisper Filler-Word & Pause Trim',
+      'sim.rules.sumTitle': 'Cut Plan Live Summary',
+      'sim.rules.sumBadge': 'Ready',
+      'sim.rules.k1Label': 'Selected Clips',
+      'sim.rules.k1Val': '32 / 48',
+      'sim.rules.k2Label': 'Target Runtime',
+      'sim.rules.k2Val': '03:28 min',
+      'sim.rules.k3Label': 'J/L Audio Cuts',
+      'sim.rules.k3Val': '14 Cuts',
+      'sim.rules.k4Label': 'Music Ducking',
+      'sim.rules.k4Val': '−18 dB · SRT',
+      'sim.rules.calcCta': 'Calculate Cut Plan',
+      'sim.rules.nextCta': '4. Timeline & Music →',
+      'sim.timeline.proxyBadge': 'PROXY 960p · SDR',
+      'sim.timeline.clipLabel': 'Sony_A7IV_201.MP4',
+      'sim.timeline.inspTab1': 'Music',
+      'sim.timeline.inspTab2': 'Clip',
+      'sim.timeline.inspTab3': 'Alternatives',
+      'sim.timeline.inspTrack': 'Music Track',
+      'sim.timeline.inspTrackVal': 'Alpine_Horizon.mp3',
+      'sim.timeline.inspBpm': 'Tempo / Beats',
+      'sim.timeline.inspBpmVal': '120 BPM · Snapping',
+      'sim.timeline.inspDuck': 'Speech Ducking',
+      'sim.timeline.inspDuckVal': '−18 dB (smooth ramp)',
+      'sim.timeline.inspJl': 'Active J/L Offset',
+      'sim.timeline.inspJlVal': 'J: 10f · L: 12f',
       'sim.timeline.trackV1': 'V1 Video',
       'sim.timeline.trackA1': 'A1 Dialogue',
       'sim.timeline.trackA2': 'A2 Music',
       'sim.timeline.jlBadge': 'J/L-Cut',
       'sim.timeline.speech': 'Speech (Dialogue)',
-      'sim.timeline.duckLabel': '−18 dB Ducking',
-      'sim.export.header': 'FCPXML 1.9 + SRT → DaVinci Resolve 21',
-      'sim.export.badge': '0s Re-encode · Original Files',
-      'sim.export.leftTitle': 'Leonardo PreCut Export',
-      'sim.export.opt1': 'J/L-Cuts & Overhangs',
-      'sim.export.opt2': 'Music & −18 dB Ducking',
-      'sim.export.opt3': 'Chapter Markers',
-      'sim.export.opt4': 'SRT Subtitles (.srt)',
-      'sim.export.rightTitle': 'DaVinci Resolve 21 Timeline',
+      'sim.export.leftTitle': 'Export Options · DaVinci Resolve 21',
+      'sim.export.opt1': 'J/L-Cuts on Separate Audio Lane',
+      'sim.export.opt2': 'Music Track & −18 dB Ducking',
+      'sim.export.opt3': 'Chapter & Clip-Status Markers',
+      'sim.export.opt4': 'Synced SRT Subtitles (.srt)',
+      'sim.export.fallbackLabel': 'Ducking Mode',
+      'sim.export.fallbackVal': 'Segments + Markers',
+      'sim.export.filePath': 'D:/Trips/Alpine-2026/Alpine-Trip-2026.fcpxml',
+      'sim.export.rightTitle': 'Resolve 21 Timeline Preview',
+      'sim.export.badge': '0s Re-encode',
       'sim.export.v1': 'V1',
       'sim.export.a1': 'A1 Dialogue',
       'sim.export.a2': 'A2 Music',
       'sim.export.st1': 'ST1 SRT',
       'sim.export.markerChapter': 'Chapter 01',
       'sim.export.markerDuck': 'Ducking −18 dB',
-      'sim.export.footerNote': 'FCPXML 1.9 + .srt · Lossless · Original Media Linked',
+      'sim.export.footerNote': 'Original media linked directly · FCPXML 1.9 + .srt',
+      'sim.export.exportCta': 'Export FCPXML 1.9 + SRT',
     },
   };
 
@@ -540,99 +636,244 @@
   }
 
   /**
-   * Build the top bar shared across all 5 simulator stages.
-   * @param {string} titleKey
-   * @param {string} badgeKey
-   * @param {string} [badgeTone]
-   * @returns {HTMLElement}
+   * Build a crisp, 0 KB stylized SVG travel scene for clip thumbnails & NLE monitor.
+   * @param {'drone' | 'lake' | 'action' | 'interview'} sceneType
+   * @returns {SVGElement}
    */
-  function buildStageHeader(titleKey, badgeKey, badgeTone = 'teal') {
-    const header = el('div', 'sim-stage-header');
-    header.append(
-      el('span', 'sim-stage-title', t(titleKey)),
-      el('span', `sim-badge sim-badge-${badgeTone}`, t(badgeKey)),
+  function buildTravelSceneSvg(sceneType) {
+    const svg = svgEl('svg', {
+      class: 'sim-scene-svg',
+      viewBox: '0 0 240 120',
+      preserveAspectRatio: 'xMidYMid slice',
+      'aria-hidden': 'true',
+    });
+
+    if (sceneType === 'drone') {
+      svg.append(
+        svgEl('rect', { width: '240', height: '120', fill: '#0b2234' }),
+        svgEl('circle', { cx: '180', cy: '30', r: '18', fill: 'rgba(242, 178, 56, 0.22)' }),
+        svgEl('circle', { cx: '180', cy: '30', r: '9', fill: '#f2b238' }),
+        svgEl('polygon', {
+          points: '0,92 52,42 108,82 162,28 240,94 240,120 0,120',
+          fill: '#12384c',
+        }),
+        svgEl('polygon', {
+          points: '142,48 162,28 182,48 168,45 162,52 154,45',
+          fill: 'rgba(224, 242, 254, 0.72)',
+        }),
+        svgEl('polygon', {
+          points: '0,104 72,62 138,98 202,68 240,104 240,120 0,120',
+          fill: '#0c2738',
+        }),
+        svgEl('path', {
+          d: 'M 0 108 Q 70 96 140 108 T 240 104',
+          fill: 'none',
+          stroke: 'rgba(28, 196, 191, 0.55)',
+          'stroke-width': '2',
+        }),
+      );
+      return svg;
+    }
+
+    if (sceneType === 'lake') {
+      svg.append(
+        svgEl('rect', { width: '240', height: '120', fill: '#112545' }),
+        svgEl('circle', { cx: '120', cy: '52', r: '22', fill: 'rgba(56, 189, 248, 0.2)' }),
+        svgEl('circle', { cx: '120', cy: '52', r: '11', fill: '#38bdf8' }),
+        svgEl('polygon', {
+          points: '0,70 46,38 96,66 154,34 214,66 240,54 240,72 0,72',
+          fill: '#17345a',
+        }),
+        svgEl('rect', { x: '0', y: '72', width: '240', height: '48', fill: '#0b1d36' }),
+        svgEl('line', {
+          x1: '86',
+          y1: '84',
+          x2: '154',
+          y2: '84',
+          stroke: 'rgba(56, 189, 248, 0.5)',
+          'stroke-width': '2',
+        }),
+        svgEl('line', {
+          x1: '98',
+          y1: '94',
+          x2: '142',
+          y2: '94',
+          stroke: 'rgba(28, 196, 191, 0.45)',
+          'stroke-width': '2',
+        }),
+        svgEl('line', {
+          x1: '108',
+          y1: '104',
+          x2: '132',
+          y2: '104',
+          stroke: 'rgba(56, 189, 248, 0.35)',
+          'stroke-width': '2',
+        }),
+      );
+      return svg;
+    }
+
+    if (sceneType === 'action') {
+      svg.append(
+        svgEl('rect', { width: '240', height: '120', fill: '#221728' }),
+        svgEl('polygon', { points: '0,88 68,46 140,74 240,36 240,120 0,120', fill: '#2e1f33' }),
+        svgEl('path', {
+          d: 'M 20 116 Q 92 78 136 86 T 232 54',
+          fill: 'none',
+          stroke: 'rgba(248, 113, 113, 0.65)',
+          'stroke-width': '4',
+          'stroke-linecap': 'round',
+        }),
+        svgEl('line', {
+          x1: '16',
+          y1: '24',
+          x2: '66',
+          y2: '32',
+          stroke: 'rgba(248, 113, 113, 0.45)',
+          'stroke-width': '2',
+        }),
+        svgEl('line', {
+          x1: '170',
+          y1: '18',
+          x2: '226',
+          y2: '26',
+          stroke: 'rgba(242, 178, 56, 0.4)',
+          'stroke-width': '2',
+        }),
+      );
+      return svg;
+    }
+
+    // interview: warm golden-hour ridge silhouette + subtle audio bars
+    svg.append(
+      svgEl('rect', { width: '240', height: '120', fill: '#172638' }),
+      svgEl('circle', { cx: '190', cy: '32', r: '26', fill: 'rgba(242, 178, 56, 0.2)' }),
+      svgEl('polygon', { points: '0,94 64,54 134,80 240,46 240,120 0,120', fill: '#1e3547' }),
+      svgEl('circle', { cx: '92', cy: '54', r: '15', fill: '#0b1522' }),
+      svgEl('path', {
+        d: 'M 58 120 C 60 88 76 74 92 74 C 108 74 124 88 126 120 Z',
+        fill: '#0b1522',
+      }),
+      svgEl('rect', { x: '152', y: '62', width: '4', height: '18', rx: '2', fill: '#f2b238' }),
+      svgEl('rect', { x: '160', y: '54', width: '4', height: '26', rx: '2', fill: '#1cc4bf' }),
+      svgEl('rect', { x: '168', y: '60', width: '4', height: '20', rx: '2', fill: '#38bdf8' }),
+      svgEl('rect', { x: '176', y: '50', width: '4', height: '30', rx: '2', fill: '#f2b238' }),
+      svgEl('rect', { x: '184', y: '64', width: '4', height: '16', rx: '2', fill: '#1cc4bf' }),
     );
-    return header;
+    return svg;
   }
 
   /**
-   * Step 0 — Import: 4 camera clips animating smoothly into the media pool.
+   * Step 0 — 1. Import (ImportView): Active project status bar + 2-column Folder & FCPXML cards.
    * @returns {HTMLElement}
    */
   function buildStepImport() {
     const wrap = el('div', 'sim-stage-inner');
-    wrap.append(buildStageHeader('sim.import.header', 'sim.import.badge', 'teal'));
 
-    const grid = el('div', 'sim-import-grid');
-    const clips = [
-      {
-        file: 'DJI_Mini4_012.MP4',
-        thumbClass: 'thumb-drone',
-        badgeClass: 'sim-badge-teal',
-        cam: 'Drohne',
-        spec: t('sim.import.cam1Tag'),
-        role: t('sim.import.cam1Role'),
-        duration: '00:18',
-      },
-      {
-        file: 'iPhone_15_089.MOV',
-        thumbClass: 'thumb-phone',
-        badgeClass: 'sim-badge-cyan',
-        cam: '9:16',
-        spec: t('sim.import.cam2Tag'),
-        role: t('sim.import.cam2Role'),
-        duration: '00:11',
-      },
-      {
-        file: 'GoPro_Hero12_044.MP4',
-        thumbClass: 'thumb-action',
-        badgeClass: 'sim-badge-danger',
-        cam: 'Action',
-        spec: t('sim.import.cam3Tag'),
-        role: t('sim.import.cam3Role'),
-        duration: '00:14',
-      },
-      {
-        file: 'Sony_A7IV_201.MP4',
-        thumbClass: 'thumb-camera',
-        badgeClass: 'sim-badge-gold',
-        cam: 'Sprache',
-        spec: t('sim.import.cam4Tag'),
-        role: t('sim.import.cam4Role'),
-        duration: '00:24',
-      },
-    ];
+    const header = el('div', 'app-view-header');
+    const titleGroup = el('div', 'app-view-title-group');
+    titleGroup.append(
+      el('span', 'app-view-title', t('sim.import.header')),
+      el('span', 'app-view-sub', t('sim.import.sub')),
+    );
+    const stats = el('div', 'app-stat-row');
+    stats.append(
+      el('span', 'sim-badge sim-badge-teal', t('sim.import.stat1')),
+      el('span', 'sim-badge sim-badge-cyan', t('sim.import.stat2')),
+      el('span', 'sim-badge sim-badge-gold', t('sim.import.stat3')),
+    );
+    header.append(titleGroup, stats);
+    wrap.append(header);
 
-    clips.forEach((clip, idx) => {
-      const card = el('div', 'sim-card');
-      card.style.setProperty('--sim-i', String(idx));
+    const grid = el('div', 'app-import-grid');
 
-      const thumb = el('div', `sim-card-thumb ${clip.thumbClass}`);
-      thumb.append(
-        el('span', `sim-badge ${clip.badgeClass}`, clip.role),
-        el('span', 'sim-pill', clip.duration),
-      );
-
-      const meta = el('div', 'sim-card-meta');
-      meta.append(el('span', 'sim-pill', clip.spec));
-
-      card.append(thumb, el('div', 'sim-card-name', clip.file), meta);
-      grid.append(card);
+    // Left panel: Folder Import
+    const folderPanel = el('div', 'app-panel app-panel-highlight sim-card');
+    folderPanel.style.setProperty('--sim-i', '0');
+    const folderHead = el('div', 'app-panel-head');
+    folderHead.append(
+      el('strong', '', t('sim.import.folderTitle')),
+      el('span', 'sim-badge sim-badge-teal', t('sim.import.folderBadge')),
+    );
+    const dropzone = el('div', 'app-dropzone');
+    const camPills = el('div', 'app-cam-pills');
+    ['DJI Mini 4 (4K)', 'iPhone 15 (9:16)', 'GoPro Hero 12', 'Sony A7 IV'].forEach((cam) => {
+      camPills.append(el('span', 'sim-pill', cam));
     });
+    const miniProgress = el('div', 'app-mini-progress');
+    miniProgress.append(el('div', 'app-mini-progress-bar'));
+    dropzone.append(
+      camPills,
+      miniProgress,
+      el('span', 'sim-stage-meta', t('sim.import.progressText')),
+    );
+    folderPanel.append(
+      folderHead,
+      el('p', 'app-panel-desc', t('sim.import.folderDesc')),
+      dropzone,
+      el('span', 'app-cta-pill', t('sim.import.nextCta')),
+    );
 
+    // Right panel: Resolve FCPXML Import
+    const resolvePanel = el('div', 'app-panel sim-card');
+    resolvePanel.style.setProperty('--sim-i', '1');
+    const resolveHead = el('div', 'app-panel-head');
+    resolveHead.append(
+      el('strong', '', t('sim.import.resolveTitle')),
+      el('span', 'sim-badge sim-badge-cyan', t('sim.import.resolveBadge')),
+    );
+    resolvePanel.append(
+      resolveHead,
+      el('p', 'app-panel-desc', t('sim.import.resolveDesc')),
+      el('div', 'app-file-path', 'FCPXML 1.9 / 1.10 / 1.11 · Resolve 21'),
+      el('span', 'app-cta-pill app-cta-pill-muted', t('sim.import.resolveBtn')),
+    );
+
+    grid.append(folderPanel, resolvePanel);
     wrap.append(grid);
     return wrap;
   }
 
   /**
-   * Step 1 — Analysis & Culling: Teal scan beam revealing quality scores,
-   * rejecting shaky clip (22) and glowing Gold on Favorite (96).
+   * Step 1 — 2. Sichten & Sync (ReviewView): Filter toolbar, compact Camera Sync drawer,
+   * 4-clip grid with stylized SVG travel thumbnails & Whisper filler-word strip.
    * @returns {HTMLElement}
    */
-  function buildStepAnalyze() {
+  function buildStepReview() {
     const wrap = el('div', 'sim-stage-inner');
-    wrap.append(buildStageHeader('sim.analyze.header', 'sim.analyze.badge', 'cyan'));
 
+    const toolbar = el('div', 'app-review-toolbar');
+    toolbar.append(el('span', 'app-search-chip', `⌕  ${t('sim.review.search')}`));
+    const chips = el('div', 'app-stat-row');
+    chips.append(
+      el('span', 'sim-badge sim-badge-teal', t('sim.review.fAll')),
+      el('span', 'sim-badge sim-badge-gold', t('sim.review.fFav')),
+      el('span', 'sim-badge sim-badge-cyan', t('sim.review.fSpeech')),
+      el('span', 'sim-badge sim-badge-danger', t('sim.review.fRejected')),
+    );
+    toolbar.append(chips);
+    wrap.append(toolbar);
+
+    // Compact Camera Sync Drawer
+    const syncDrawer = el('div', 'app-sync-drawer');
+    const syncHead = el('div', 'sim-stage-header');
+    syncHead.append(
+      el('span', 'sim-badge sim-badge-gold', t('sim.review.syncBadge')),
+      el('span', 'sim-stage-meta', t('sim.review.syncBefore')),
+    );
+    const laneDrone = el('div', 'sim-sync-lane');
+    const ghost = el('div', 'sim-sync-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    const shiftBar = el('div', 'sim-sync-bar sim-sync-shift');
+    shiftBar.append(
+      el('span', '', 'DJI_Mini4_012.MP4'),
+      el('span', 'sim-badge sim-badge-gold', '+2h'),
+    );
+    laneDrone.append(ghost, shiftBar);
+    syncDrawer.append(syncHead, laneDrone);
+    wrap.append(syncDrawer);
+
+    // 4-Clip Review Grid with SVG travel scenes + scan beam
     const scanWrap = el('div', 'sim-scan-wrap');
     const beam = el('div', 'sim-scan-beam');
     beam.setAttribute('aria-hidden', 'true');
@@ -642,7 +883,7 @@
     const items = [
       {
         file: 'DJI_Mini4_012.MP4',
-        thumbClass: 'thumb-drone',
+        scene: 'drone',
         score: '94',
         status: t('sim.analyze.s1Status'),
         badgeClass: 'sim-badge-teal',
@@ -650,7 +891,7 @@
       },
       {
         file: 'iPhone_15_089.MOV',
-        thumbClass: 'thumb-phone',
+        scene: 'lake',
         score: '89',
         status: t('sim.analyze.s2Status'),
         badgeClass: 'sim-badge-cyan',
@@ -658,7 +899,7 @@
       },
       {
         file: 'GoPro_Hero12_044.MP4',
-        thumbClass: 'thumb-action',
+        scene: 'action',
         score: '22',
         status: t('sim.analyze.s3Status'),
         badgeClass: 'sim-badge-danger',
@@ -666,7 +907,7 @@
       },
       {
         file: 'Sony_A7IV_201.MP4',
-        thumbClass: 'thumb-camera',
+        scene: 'interview',
         score: '96',
         status: t('sim.analyze.s4Status'),
         badgeClass: 'sim-badge-gold',
@@ -678,14 +919,14 @@
       const card = el('div', item.cardClass ? `sim-card ${item.cardClass}` : 'sim-card');
       card.style.setProperty('--sim-i', String(idx));
 
-      const thumb = el('div', `sim-card-thumb ${item.thumbClass}`);
-      thumb.append(el('span', `sim-badge ${item.badgeClass}`, `${item.score} / 100`));
+      const thumb = el('div', 'sim-card-thumb');
+      thumb.append(
+        buildTravelSceneSvg(item.scene),
+        el('span', `sim-badge ${item.badgeClass}`, `${item.score}`),
+      );
 
       const scoreRow = el('div', 'sim-score');
-      scoreRow.append(
-        el('span', 'sim-stage-meta', item.status),
-        el('span', `sim-badge ${item.badgeClass}`, item.score),
-      );
+      scoreRow.append(el('span', 'sim-stage-meta', item.status));
 
       card.append(thumb, el('div', 'sim-card-name', item.file), scoreRow);
       grid.append(card);
@@ -710,87 +951,165 @@
   }
 
   /**
-   * Step 2 — Multi-Camera Time Offset Sync: DJI Mini 4 (-02:00:00 UTC)
-   * smoothly animating into exact chronological alignment with Sony & iPhone.
+   * Step 2 — 3. Schnittregeln (RulesView): 2-column Rules Studio with sub-tabs,
+   * presets, sliders, colored toggles, and sticky live summary card.
    * @returns {HTMLElement}
    */
-  function buildStepSync() {
+  function buildStepRules() {
     const wrap = el('div', 'sim-stage-inner');
-    wrap.append(buildStageHeader('sim.sync.header', 'sim.sync.badge', 'gold'));
+    const layout = el('div', 'app-rules-layout');
 
-    const board = el('div', 'sim-sync-board');
+    // Left column: Rules tabs, presets, sliders, toggles
+    const leftPanel = el('div', 'app-panel sim-card');
+    leftPanel.style.setProperty('--sim-i', '0');
 
-    const axis = el('div', 'sim-sync-axis');
-    axis.append(el('span', '', 'UTC / Local'));
-    const ticks = el('div', 'sim-sync-ticks');
-    ticks.append(
-      el('span', '', t('sim.sync.axisStart')),
-      el('span', '', t('sim.sync.axisMid')),
-      el('span', '', t('sim.sync.axisEnd')),
-    );
-    axis.append(ticks);
-    board.append(axis);
-
-    // Row 1: Sony A7 IV (reference)
-    const rowSony = el('div', 'sim-sync-row');
-    const camSony = el('div', 'sim-sync-cam');
-    camSony.append(el('strong', '', 'Sony A7 IV'), el('span', '', t('sim.sync.refLabel')));
-    const laneSony = el('div', 'sim-sync-lane');
-    laneSony.append(el('div', 'sim-sync-bar sim-sync-bar-ref', 'Sony_A7IV_201.MP4'));
-    rowSony.append(camSony, laneSony);
-
-    // Row 2: iPhone 15 (reference)
-    const rowPhone = el('div', 'sim-sync-row');
-    const camPhone = el('div', 'sim-sync-cam');
-    camPhone.append(el('strong', '', 'iPhone 15'), el('span', '', t('sim.sync.refLabel')));
-    const lanePhone = el('div', 'sim-sync-lane');
-    lanePhone.append(el('div', 'sim-sync-bar sim-sync-bar-phone', 'iPhone_15_089.MOV'));
-    rowPhone.append(camPhone, lanePhone);
-
-    // Row 3: DJI Mini 4 (-02:00:00 UTC shifting +2h into exact alignment)
-    const rowDrone = el('div', 'sim-sync-row');
-    const camDrone = el('div', 'sim-sync-cam');
-    camDrone.append(el('strong', '', 'DJI Mini 4'), el('span', '', '−02:00:00 UTC'));
-    const laneDrone = el('div', 'sim-sync-lane');
-    const ghost = el('div', 'sim-sync-ghost');
-    ghost.setAttribute('aria-hidden', 'true');
-    const shiftBar = el('div', 'sim-sync-bar sim-sync-shift');
-    shiftBar.append(
-      el('span', '', 'DJI_Mini4_012.MP4'),
-      el('span', 'sim-badge sim-badge-gold', '+2h'),
-    );
-    laneDrone.append(ghost, shiftBar);
-    rowDrone.append(camDrone, laneDrone);
-
-    const footer = el('div', 'sim-sync-footer');
-    footer.append(
-      el('span', 'sim-badge sim-badge-gold', t('sim.sync.badge')),
-      el('span', 'sim-stage-meta', t('sim.sync.afterLabel')),
+    const subtabs = el('div', 'app-subtabs');
+    subtabs.append(
+      el('span', 'app-subtab is-active', t('sim.rules.tab1')),
+      el('span', 'app-subtab', t('sim.rules.tab2')),
+      el('span', 'app-subtab', t('sim.rules.tab3')),
     );
 
-    board.append(rowSony, rowPhone, rowDrone, footer);
-    wrap.append(board);
+    const presets = el('div', 'app-preset-row');
+    presets.append(
+      el('span', 'sim-pill', t('sim.rules.preset1')),
+      el('span', 'sim-badge sim-badge-teal', t('sim.rules.preset2')),
+      el('span', 'sim-pill', t('sim.rules.preset3')),
+    );
+
+    const sliders = el('div', 'app-slider-list');
+    [
+      { label: t('sim.rules.s1Label'), val: t('sim.rules.s1Val'), pct: 68 },
+      { label: t('sim.rules.s2Label'), val: t('sim.rules.s2Val'), pct: 65 },
+      { label: t('sim.rules.s3Label'), val: t('sim.rules.s3Val'), pct: 46 },
+    ].forEach((s) => {
+      const item = el('div', 'app-slider-item');
+      const head = el('div', 'app-slider-head');
+      head.append(el('span', '', s.label), el('strong', '', s.val));
+      const track = el('div', 'app-slider-track');
+      const fill = el('div', 'app-slider-fill');
+      fill.style.width = `${s.pct}%`;
+      const thumb = el('div', 'app-slider-thumb');
+      thumb.style.left = `${s.pct}%`;
+      track.append(fill, thumb);
+      item.append(head, track);
+      sliders.append(item);
+    });
+
+    const toggles = el('div', 'app-toggle-list');
+    [
+      { text: t('sim.rules.t1'), tone: '' },
+      { text: t('sim.rules.t2'), tone: 'is-gold' },
+      { text: t('sim.rules.t3'), tone: 'is-cyan' },
+    ].forEach((tg) => {
+      const row = el('div', 'app-toggle-row');
+      row.append(
+        el('span', '', tg.text),
+        el('span', tg.tone ? `app-toggle-switch ${tg.tone}` : 'app-toggle-switch'),
+      );
+      toggles.append(row);
+    });
+
+    leftPanel.append(subtabs, presets, sliders, toggles);
+
+    // Right column: Live Summary card + CTA
+    const rightPanel = el('div', 'app-panel app-panel-highlight sim-card');
+    rightPanel.style.setProperty('--sim-i', '1');
+    const sumHead = el('div', 'app-panel-head');
+    sumHead.append(
+      el('strong', '', t('sim.rules.sumTitle')),
+      el('span', 'sim-badge sim-badge-teal', t('sim.rules.sumBadge')),
+    );
+
+    const kpis = el('div', 'app-summary-stats');
+    [
+      { l: t('sim.rules.k1Label'), v: t('sim.rules.k1Val') },
+      { l: t('sim.rules.k2Label'), v: t('sim.rules.k2Val') },
+      { l: t('sim.rules.k3Label'), v: t('sim.rules.k3Val') },
+      { l: t('sim.rules.k4Label'), v: t('sim.rules.k4Val') },
+    ].forEach((kpi) => {
+      const box = el('div', 'app-summary-stat');
+      box.append(el('span', '', kpi.l), el('strong', '', kpi.v));
+      kpis.append(box);
+    });
+
+    const ctas = el('div', 'app-stat-row');
+    ctas.append(
+      el('span', 'app-cta-pill', t('sim.rules.calcCta')),
+      el('span', 'app-cta-pill app-cta-pill-muted', t('sim.rules.nextCta')),
+    );
+
+    rightPanel.append(sumHead, kpis, ctas);
+    layout.append(leftPanel, rightPanel);
+    wrap.append(layout);
     return wrap;
   }
 
   /**
-   * Step 3 — Timeline, J/L-Cuts, Beats & Ducking: Multi-track NLE preview
-   * with Video clips + J/L badge, Dialogue overhang, Music waveform + beat ticks
-   * + smooth SVG -18 dB ducking curve, and sweeping Gold playhead.
+   * Step 3 — 4. Timeline & Musik (TimelineView): NLE Split View with 16:9 Video Monitor
+   * + Transport (J/K/L), Inspector panel, and full-width Multi-Track Canvas Timeline.
    * @returns {HTMLElement}
    */
   function buildStepTimeline() {
-    const wrap = el('div', 'sim-stage-inner');
-    wrap.append(buildStageHeader('sim.timeline.header', 'sim.timeline.badge', 'gold'));
+    const wrap = el('div', 'sim-stage-inner app-nle-split');
 
+    // Top NLE Split: Monitor (left) + Inspector (right)
+    const topRow = el('div', 'app-nle-top');
+
+    const monitorCard = el('div', 'app-monitor-card');
+    const screen = el('div', 'app-monitor-screen');
+    screen.append(buildTravelSceneSvg('interview'));
+    const topOverlay = el('div', 'app-monitor-overlay');
+    topOverlay.append(
+      el('span', 'sim-badge sim-badge-teal', t('sim.timeline.proxyBadge')),
+      el('span', 'app-monitor-tc', '00:00:14:08 / 00:03:28:00'),
+    );
+    const botOverlay = el('div', 'app-monitor-overlay');
+    botOverlay.append(
+      el('span', 'app-monitor-tc', t('sim.timeline.clipLabel')),
+      el('span', 'sim-badge sim-badge-gold', t('sim.timeline.jlBadge')),
+    );
+    screen.append(topOverlay, botOverlay);
+
+    const transport = el('div', 'app-transport-bar');
+    const keys = el('div', 'app-transport-keys');
+    keys.append(
+      el('span', 'app-kbd', 'J'),
+      el('span', 'app-kbd is-primary', '▶'),
+      el('span', 'app-kbd', 'K'),
+      el('span', 'app-kbd', 'L'),
+    );
+    transport.append(keys, el('span', 'sim-stage-meta', '25 fps · 4K'));
+    monitorCard.append(screen, transport);
+
+    const inspector = el('div', 'app-inspector-card');
+    const inspTabs = el('div', 'app-subtabs');
+    inspTabs.append(
+      el('span', 'app-subtab is-active', t('sim.timeline.inspTab1')),
+      el('span', 'app-subtab', t('sim.timeline.inspTab2')),
+      el('span', 'app-subtab', t('sim.timeline.inspTab3')),
+    );
+    inspector.append(inspTabs);
+    [
+      { k: t('sim.timeline.inspTrack'), v: t('sim.timeline.inspTrackVal') },
+      { k: t('sim.timeline.inspBpm'), v: t('sim.timeline.inspBpmVal') },
+      { k: t('sim.timeline.inspDuck'), v: t('sim.timeline.inspDuckVal') },
+      { k: t('sim.timeline.inspJl'), v: t('sim.timeline.inspJlVal') },
+    ].forEach((row) => {
+      const r = el('div', 'app-inspector-row');
+      r.append(el('span', '', row.k), el('strong', '', row.v));
+      inspector.append(r);
+    });
+
+    topRow.append(monitorCard, inspector);
+    wrap.append(topRow);
+
+    // Bottom Full-Width Multi-Track Canvas Timeline
     const nle = el('div', 'sim-nle');
-
-    // Sweeping Gold playhead
     const playhead = el('div', 'sim-playhead');
     playhead.setAttribute('aria-hidden', 'true');
     nle.append(playhead);
 
-    // Timecode ruler
     const ruler = el('div', 'sim-nle-ruler');
     ruler.append(el('span', '', 'TC'));
     const times = el('div', 'sim-nle-times');
@@ -800,7 +1119,6 @@
     ruler.append(times);
     nle.append(ruler);
 
-    // Track 1: Video (V1)
     const v1Track = el('div', 'sim-track');
     v1Track.append(el('div', 'sim-track-label', t('sim.timeline.trackV1')));
     const v1Lane = el('div', 'sim-track-lane');
@@ -826,11 +1144,9 @@
     v1Lane.append(v1Clip1, v1Clip2, v1Clip3);
     v1Track.append(v1Lane);
 
-    // Track 2: Dialogue Audio (A1) with shifted J/L-cut audio overhang
     const a1Track = el('div', 'sim-track');
     a1Track.append(el('div', 'sim-track-label', t('sim.timeline.trackA1')));
     const a1Lane = el('div', 'sim-track-lane');
-
     const speechBlock = el('div', 'sim-speech-block');
     speechBlock.style.left = '26%';
     speechBlock.style.width = '48%';
@@ -838,17 +1154,15 @@
     a1Lane.append(speechBlock);
     a1Track.append(a1Lane);
 
-    // Track 3: Music (A2) with waveform bars, Gold beat ticks & SVG -18 dB ducking curve
     const a2Track = el('div', 'sim-track');
     a2Track.append(el('div', 'sim-track-label', t('sim.timeline.trackA2')));
     const a2Lane = el('div', 'sim-track-lane sim-track-lane-music');
 
     const wave = el('div', 'sim-wave-bars');
-    const barHeights = [
+    [
       42, 66, 52, 78, 58, 72, 46, 26, 22, 18, 24, 20, 22, 18, 22, 20, 24, 26, 54, 76, 62, 82, 58,
       70, 48, 66, 54, 62,
-    ];
-    barHeights.forEach((h) => {
+    ].forEach((h) => {
       const bar = el('span', 'sim-wave-bar');
       bar.style.height = `${h}%`;
       wave.append(bar);
@@ -868,11 +1182,12 @@
       preserveAspectRatio: 'none',
       'aria-hidden': 'true',
     });
-    const duckPath = svgEl('path', {
-      class: 'sim-duck-path',
-      d: 'M 0 12 L 96 12 C 108 12, 114 42, 128 42 L 284 42 C 298 42, 304 12, 316 12 L 400 12',
-    });
-    duckSvg.append(duckPath);
+    duckSvg.append(
+      svgEl('path', {
+        class: 'sim-duck-path',
+        d: 'M 0 12 L 96 12 C 108 12, 114 42, 128 42 L 284 42 C 298 42, 304 12, 316 12 L 400 12',
+      }),
+    );
 
     a2Lane.append(wave, beatTicks, duckSvg);
     a2Track.append(a2Lane);
@@ -883,47 +1198,62 @@
   }
 
   /**
-   * Step 4 — FCPXML 1.9 → DaVinci Resolve 21: Animated handoff from export
-   * options into a stylized DaVinci Resolve 21 timeline.
+   * Step 4 — 5. Export (ExportView): 2-column Glass Export Studio with Resolve 21
+   * toggles, file path, 4-track preview (V1/A1/A2/ST1), and primary export CTA.
    * @returns {HTMLElement}
    */
   function buildStepExport() {
     const wrap = el('div', 'sim-stage-inner');
-    wrap.append(buildStageHeader('sim.export.header', 'sim.export.badge', 'teal'));
+    const layout = el('div', 'app-export-layout');
 
-    const grid = el('div', 'sim-export-grid');
-
-    // Left: Leonardo PreCut export options
-    const sourceCard = el('div', 'sim-export-card');
-    sourceCard.append(el('span', 'sim-stage-title', t('sim.export.leftTitle')));
-    const optsList = el('ul', 'sim-export-list');
-    ['sim.export.opt1', 'sim.export.opt2', 'sim.export.opt3', 'sim.export.opt4'].forEach(
-      (optKey) => {
-        const li = el('li', 'sim-export-item');
-        li.append(el('span', '', t(optKey)), el('span', 'sim-badge sim-badge-teal', '✓'));
-        optsList.append(li);
-      },
-    );
-    sourceCard.append(optsList);
-
-    // Center: Animated FCPXML 1.9 transfer pill
-    const flow = el('div', 'sim-export-flow');
-    flow.append(
+    // Left column: Export options & toggles
+    const leftPanel = el('div', 'app-panel sim-card');
+    leftPanel.style.setProperty('--sim-i', '0');
+    const leftHead = el('div', 'app-panel-head');
+    leftHead.append(
+      el('strong', '', t('sim.export.leftTitle')),
       el('span', 'sim-badge sim-badge-teal', 'FCPXML 1.9'),
-      el('span', 'sim-export-arrow', '→'),
     );
 
-    // Right: DaVinci Resolve 21 timeline target
-    const resolveCard = el('div', 'sim-resolve-card');
-    const resolveHead = el('div', 'sim-stage-header');
+    const toggles = el('div', 'app-toggle-list');
+    [
+      { text: t('sim.export.opt1'), tone: '' },
+      { text: t('sim.export.opt2'), tone: 'is-gold' },
+      { text: t('sim.export.opt3'), tone: 'is-gold' },
+      { text: t('sim.export.opt4'), tone: 'is-cyan' },
+    ].forEach((tg) => {
+      const row = el('div', 'app-toggle-row');
+      row.append(
+        el('span', '', tg.text),
+        el('span', tg.tone ? `app-toggle-switch ${tg.tone}` : 'app-toggle-switch'),
+      );
+      toggles.append(row);
+    });
+
+    const fallbackRow = el('div', 'app-inspector-row');
+    fallbackRow.append(
+      el('span', '', t('sim.export.fallbackLabel')),
+      el('strong', '', t('sim.export.fallbackVal')),
+    );
+
+    leftPanel.append(
+      leftHead,
+      toggles,
+      fallbackRow,
+      el('div', 'app-file-path', t('sim.export.filePath')),
+    );
+
+    // Right column: Resolve 21 Timeline Preview & Export CTA
+    const rightPanel = el('div', 'app-panel app-panel-highlight sim-card');
+    rightPanel.style.setProperty('--sim-i', '1');
+    const resolveHead = el('div', 'app-panel-head');
     resolveHead.append(
-      el('span', 'sim-stage-title', t('sim.export.rightTitle')),
-      el('span', 'sim-badge sim-badge-gold', t('sim.export.markerChapter')),
+      el('strong', '', t('sim.export.rightTitle')),
+      el('span', 'sim-badge sim-badge-teal', t('sim.export.badge')),
     );
 
     const tracks = el('div', 'sim-resolve-tracks');
 
-    // V1 track with 3 clips + Gold chapter markers
     const rV1 = el('div', 'sim-resolve-row');
     rV1.append(el('span', '', t('sim.export.v1')));
     const rV1Bar = el('div', 'sim-resolve-bar');
@@ -942,7 +1272,6 @@
     rV1Bar.append(vSeg1, vSeg2, vSeg3, mChapter1, mChapter2);
     rV1.append(rV1Bar);
 
-    // A1 Dialog track
     const rA1 = el('div', 'sim-resolve-row');
     rA1.append(el('span', '', t('sim.export.a1')));
     const rA1Bar = el('div', 'sim-resolve-bar');
@@ -953,7 +1282,6 @@
     rA1Bar.append(a1Spacer, a1Speech);
     rA1.append(rA1Bar);
 
-    // A2 Music track with Gold ducking markers
     const rA2 = el('div', 'sim-resolve-row');
     rA2.append(el('span', '', t('sim.export.a2')));
     const rA2Bar = el('div', 'sim-resolve-bar');
@@ -968,7 +1296,6 @@
     rA2Bar.append(a2Seg, mDuck1, mDuck2);
     rA2.append(rA2Bar);
 
-    // ST1 SRT Subtitle track
     const rSt1 = el('div', 'sim-resolve-row');
     rSt1.append(el('span', '', t('sim.export.st1')));
     const rSt1Bar = el('div', 'sim-resolve-bar');
@@ -980,14 +1307,15 @@
     rSt1.append(rSt1Bar);
 
     tracks.append(rV1, rA1, rA2, rSt1);
-    resolveCard.append(
+    rightPanel.append(
       resolveHead,
       tracks,
       el('div', 'sim-stage-meta', t('sim.export.footerNote')),
+      el('span', 'app-cta-pill', t('sim.export.exportCta')),
     );
 
-    grid.append(sourceCard, flow, resolveCard);
-    wrap.append(grid);
+    layout.append(leftPanel, rightPanel);
+    wrap.append(layout);
     return wrap;
   }
 
@@ -1021,6 +1349,7 @@
     dom.stepButtons.forEach((btn, idx) => {
       const isActive = idx === normalized;
       btn.classList.toggle('is-active', isActive);
+      btn.classList.toggle('is-done', idx < normalized);
       btn.setAttribute('aria-selected', String(isActive));
       btn.setAttribute('tabindex', isActive ? '0' : '-1');
       if (isActive) {
@@ -1031,8 +1360,8 @@
     if (dom.stage) {
       const builders = [
         buildStepImport,
-        buildStepAnalyze,
-        buildStepSync,
+        buildStepReview,
+        buildStepRules,
         buildStepTimeline,
         buildStepExport,
       ];
