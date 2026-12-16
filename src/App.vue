@@ -81,6 +81,8 @@ const JOB_TYPE_LABELS: Record<string, string> = {
   probing: 'Metadaten & Vorschaubilder werden geladen…',
   analysis: 'Bild- & Tonanalyse läuft…',
   proxies: 'Vorschau-Proxys werden erstellt…',
+  whisper: 'Whisper-Transkription läuft…',
+  'whisper-model': 'Whisper-Sprachmodell wird heruntergeladen…',
 };
 
 const progressLabel = computed<string>(() => {

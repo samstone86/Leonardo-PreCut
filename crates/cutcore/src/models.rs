@@ -255,6 +255,149 @@ fn default_beat_sync_max_shift_secs() -> f64 {
     0.5
 }
 
+fn default_whisper_language() -> String {
+    "auto".to_string()
+}
+
+fn default_max_pause_secs() -> f64 {
+    1.2
+}
+
+const WHISPER_TINY_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin";
+const WHISPER_BASE_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
+const WHISPER_SMALL_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin";
+
+/// Whisper GGML model size preset for local speech-to-text transcription.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WhisperModelSize {
+    /// Fastest, smallest model (~75 MB).
+    Tiny,
+    /// Balanced speed and accuracy (~142 MB).
+    #[default]
+    Base,
+    /// Higher accuracy model (~466 MB).
+    Small,
+}
+
+impl WhisperModelSize {
+    /// Returns the GGML model filename on disk.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            Self::Tiny => "ggml-tiny.bin",
+            Self::Base => "ggml-base.bin",
+            Self::Small => "ggml-small.bin",
+        }
+    }
+
+    /// Returns the Hugging Face download URL for this GGML model.
+    pub fn download_url(self) -> &'static str {
+        match self {
+            Self::Tiny => WHISPER_TINY_URL,
+            Self::Base => WHISPER_BASE_URL,
+            Self::Small => WHISPER_SMALL_URL,
+        }
+    }
+
+    /// Returns the approximate download size of this model in megabytes.
+    pub fn approx_size_mb(self) -> u32 {
+        match self {
+            Self::Tiny => 75,
+            Self::Base => 142,
+            Self::Small => 466,
+        }
+    }
+}
+
+/// A single word-level timestamp entry inside a [`TranscriptSegment`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptWord {
+    /// Spoken word text.
+    pub text: String,
+    /// Word start time in seconds relative to clip start.
+    pub start_secs: f64,
+    /// Word end time in seconds relative to clip start.
+    pub end_secs: f64,
+    /// Whether this word was classified as a filler word (e.g. "ähm", "um").
+    #[serde(default)]
+    pub is_filler: bool,
+}
+
+/// A timed speech segment inside a [`ClipTranscript`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptSegment {
+    /// Stable 0-based segment index within the transcript.
+    pub id: usize,
+    /// Segment start time in seconds relative to clip start.
+    pub start_secs: f64,
+    /// Segment end time in seconds relative to clip start.
+    pub end_secs: f64,
+    /// Transcribed segment text.
+    pub text: String,
+    /// Optional word-level timestamps within this segment.
+    #[serde(default)]
+    pub words: Vec<TranscriptWord>,
+    /// Whether the user excluded this segment from the cut plan.
+    #[serde(default)]
+    pub excluded: bool,
+}
+
+/// Local Whisper speech-to-text transcript attached to a [`Clip`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipTranscript {
+    /// Detected or configured ISO language code (e.g. `"de"`, `"en"`).
+    pub language: String,
+    /// Whisper model size used to produce this transcript.
+    #[serde(default)]
+    pub model: WhisperModelSize,
+    /// Ordered speech segments for the clip.
+    #[serde(default)]
+    pub segments: Vec<TranscriptSegment>,
+}
+
+/// Rules controlling Whisper transcription, filler removal, and long-pause trimming.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WhisperRules {
+    /// Master toggle for transcript-driven cutting rules.
+    #[serde(default)]
+    pub enabled: bool,
+    /// Preferred Whisper model size for transcription.
+    #[serde(default)]
+    pub model: WhisperModelSize,
+    /// Language hint (`"auto"` for automatic detection, or ISO code like `"de"`).
+    #[serde(default = "default_whisper_language")]
+    pub language: String,
+    /// Remove detected filler words when cutting by transcript.
+    #[serde(default = "default_true")]
+    pub remove_fillers: bool,
+    /// Trim silence pauses longer than `max_pause_secs` between speech segments.
+    #[serde(default = "default_true")]
+    pub remove_long_pauses: bool,
+    /// Maximum allowed pause duration in seconds before trimming.
+    #[serde(default = "default_max_pause_secs")]
+    pub max_pause_secs: f64,
+}
+
+impl Default for WhisperRules {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            model: WhisperModelSize::Base,
+            language: default_whisper_language(),
+            remove_fillers: true,
+            remove_long_pauses: true,
+            max_pause_secs: default_max_pause_secs(),
+        }
+    }
+}
+
 /// User-selectable V2 FCPXML export options and Resolve compatibility fallbacks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -273,6 +416,9 @@ pub struct ExportOptions {
     /// Include per-clip status markers in exported FCPXML (V2.5).
     #[serde(default)]
     pub include_clip_status_markers: bool,
+    /// Export an `.srt` subtitle file alongside the FCPXML timeline (M17).
+    #[serde(default)]
+    pub export_srt_subtitles: bool,
 }
 
 impl Default for ExportOptions {
@@ -284,6 +430,7 @@ impl Default for ExportOptions {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: true,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         }
     }
 }
@@ -334,6 +481,9 @@ pub struct Clip {
     pub source_bounds: Option<TimeRange>,
     /// Error message recorded if `ffprobe` failed to inspect this file.
     pub probe_error: Option<String>,
+    /// Optional Whisper speech-to-text transcript for this clip (M17).
+    #[serde(default)]
+    pub transcript: Option<ClipTranscript>,
 }
 
 impl Clip {
@@ -706,6 +856,9 @@ pub struct CutRules {
     /// Maximum allowed cut shift in seconds when snapping to a beat (V2.5).
     #[serde(default = "default_beat_sync_max_shift_secs")]
     pub beat_sync_max_shift_secs: f64,
+    /// Whisper transcription and text-based cutting rules (M17).
+    #[serde(default)]
+    pub whisper: WhisperRules,
 }
 
 impl Default for CutRules {
@@ -725,6 +878,7 @@ impl Default for CutRules {
             target_duration_secs: None,
             beat_sync_enabled: false,
             beat_sync_max_shift_secs: default_beat_sync_max_shift_secs(),
+            whisper: WhisperRules::default(),
         }
     }
 }

@@ -16,11 +16,14 @@ import type {
   ProjectFile,
   ProxyGenerationResult,
   TimelineSettings,
+  WhisperModelSize,
+  WhisperStatus,
 } from '@/types/project';
 import {
   analyzeClipsIpc,
   cancelCurrentJobIpc,
   createProjectIpc,
+  downloadWhisperModelIpc,
   exportFcpxmlIpc,
   FALLBACK_FFMPEG_LGPL_NOTICE,
   formatIpcError,
@@ -30,6 +33,7 @@ import {
   getCameraSummariesIpc,
   getClipPeaksIpc,
   getProjectStateIpc,
+  getWhisperStatusIpc,
   importFcpxmlIpc,
   importFoldersIpc,
   importMusicFilesIpc,
@@ -42,6 +46,8 @@ import {
   saveCutPlanIpc,
   saveProjectIpc,
   setClipDecisionIpc,
+  toggleTranscriptSegmentIpc,
+  transcribeClipsIpc,
   updateCameraOffsetsIpc,
   updateCutRulesIpc,
   updateExportOptionsIpc,
@@ -90,6 +96,7 @@ export const useProjectStore = defineStore('project', () => {
   const proxyPathsByClipId = ref<Record<string, string>>({});
   const lastProxyResult = ref<ProxyGenerationResult | null>(null);
   const audioPeaksById = ref<Record<string, AudioPeaks>>({});
+  const whisperStatus = ref<WhisperStatus | null>(null);
 
   let unlistenProgress: (() => void) | null = null;
 
@@ -165,6 +172,7 @@ export const useProjectStore = defineStore('project', () => {
         cameraSummaries.value = [];
         resetProjectCaches();
       }
+      await refreshWhisperStatus();
       if (!unlistenProgress) {
         unlistenProgress = await listenJobProgress((event) => {
           if (event.cancelled) {
@@ -679,6 +687,91 @@ export const useProjectStore = defineStore('project', () => {
     }
   }
 
+  async function refreshWhisperStatus(): Promise<void> {
+    try {
+      whisperStatus.value = await getWhisperStatusIpc();
+    } catch (err) {
+      errorMessage.value = formatIpcError(err);
+    }
+  }
+
+  async function downloadWhisperModel(model: WhisperModelSize): Promise<boolean> {
+    clearError();
+    clearStatus();
+    progress.value = null;
+    isCancelling.value = false;
+    isBusy.value = true;
+    busyLabel.value = `Whisper-Modell (${model}) wird heruntergeladen…`;
+    try {
+      whisperStatus.value = await downloadWhisperModelIpc(model);
+      statusMessage.value = `Whisper-Modell „${model}“ wurde heruntergeladen.`;
+      return true;
+    } catch (err) {
+      errorMessage.value = formatIpcError(err);
+      return false;
+    } finally {
+      progress.value = null;
+      busyLabel.value = null;
+      isCancelling.value = false;
+      isBusy.value = false;
+    }
+  }
+
+  async function transcribeClips(): Promise<boolean> {
+    clearError();
+    clearStatus();
+    progress.value = null;
+    isCancelling.value = false;
+    isBusy.value = true;
+    busyLabel.value = 'Clips werden transkribiert…';
+    try {
+      const updated = await transcribeClipsIpc();
+      project.value = updated;
+      const transcribed = updated.clips.filter(
+        (clip) => clip.transcript !== null && clip.transcript !== undefined,
+      ).length;
+      statusMessage.value = `Transkription abgeschlossen (${transcribed} Clips transkribiert).`;
+      return true;
+    } catch (err) {
+      errorMessage.value = formatIpcError(err);
+      return false;
+    } finally {
+      progress.value = null;
+      busyLabel.value = null;
+      isCancelling.value = false;
+      isBusy.value = false;
+    }
+  }
+
+  async function toggleTranscriptSegment(
+    clipId: string,
+    segmentId: number,
+    excluded: boolean,
+  ): Promise<boolean> {
+    clearError();
+    const targetClip = project.value?.clips.find((clip) => clip.id === clipId);
+    const targetSegment = targetClip?.transcript?.segments.find((seg) => seg.id === segmentId);
+    const previousExcluded = targetSegment?.excluded;
+
+    if (targetSegment) {
+      targetSegment.excluded = excluded;
+    }
+    if (!isTauri.value) {
+      return true;
+    }
+
+    try {
+      await toggleTranscriptSegmentIpc(clipId, segmentId, excluded);
+      return true;
+    } catch (err) {
+      if (targetSegment && previousExcluded !== undefined) {
+        targetSegment.excluded = previousExcluded;
+      }
+      errorMessage.value = formatIpcError(err);
+      return false;
+    }
+  }
+
   async function cancelJob(): Promise<void> {
     clearError();
     isCancelling.value = true;
@@ -707,6 +800,7 @@ export const useProjectStore = defineStore('project', () => {
     proxyPathsByClipId,
     lastProxyResult,
     audioPeaksById,
+    whisperStatus,
     hasProject,
     totalClipCount,
     activeClipCount,
@@ -748,6 +842,10 @@ export const useProjectStore = defineStore('project', () => {
     recalculateCutPlan,
     exportFcpxml,
     revealInFolder,
+    refreshWhisperStatus,
+    downloadWhisperModel,
+    transcribeClips,
+    toggleTranscriptSegment,
     cancelJob,
   };
 });

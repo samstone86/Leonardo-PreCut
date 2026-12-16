@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { AlertTriangle, Check, Sparkles, Star, Volume2, X } from 'lucide-vue-next';
+import {
+  AlertTriangle,
+  Captions,
+  Check,
+  Eye,
+  EyeOff,
+  Sparkles,
+  Star,
+  Volume2,
+  X,
+} from 'lucide-vue-next';
 import { toThumbnailUrl } from '@/services/tauri';
-import type { Clip, ClipDecision, RejectionReason } from '@/types/project';
+import type { Clip, ClipDecision, RejectionReason, TranscriptSegment } from '@/types/project';
 
 const props = defineProps<{
   clip: Clip;
@@ -11,6 +21,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   decide: [clipId: string, decision: ClipDecision];
+  'toggle-segment': [clipId: string, segmentId: number, excluded: boolean];
 }>();
 
 interface RejectionReasonInfo {
@@ -63,6 +74,10 @@ const dateFormatter = new Intl.DateTimeFormat('de-DE', {
 });
 
 const activeThumbIndex = ref(0);
+const showTranscript = ref(false);
+
+const transcriptSegments = computed(() => props.clip.transcript?.segments ?? []);
+const hasTranscript = computed(() => transcriptSegments.value.length > 0);
 
 const thumbUrls = computed(() =>
   props.clip.thumbnails.map((path) => toThumbnailUrl(path)).filter((url) => url.length > 0),
@@ -231,6 +246,21 @@ function handleThumbnailMouseLeave(): void {
 function decide(decision: ClipDecision): void {
   emit('decide', props.clip.id, decision);
 }
+
+function formatTimestamp(secs: number): string {
+  const safeSecs = Number.isFinite(secs) ? Math.max(0, Math.floor(secs)) : 0;
+  const minutes = Math.floor(safeSecs / 60);
+  const seconds = safeSecs % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function hasFillerWord(segment: TranscriptSegment): boolean {
+  return segment.words.some((word) => word.isFiller);
+}
+
+function toggleSegment(segment: TranscriptSegment): void {
+  emit('toggle-segment', props.clip.id, segment.id, !segment.excluded);
+}
 </script>
 
 <template>
@@ -396,6 +426,64 @@ function decide(decision: ClipDecision): void {
           <AlertTriangle class="h-3 w-3 shrink-0" :stroke-width="1.75" />
           <span class="truncate">{{ clip.probeError }}</span>
         </span>
+      </div>
+
+      <!-- Transkript-Editor -->
+      <div v-if="hasTranscript" class="space-y-1.5">
+        <button
+          type="button"
+          class="btn btn-xs gap-1.5"
+          :class="showTranscript ? 'btn-primary btn-soft' : 'btn-ghost'"
+          :aria-expanded="showTranscript"
+          @click="showTranscript = !showTranscript"
+        >
+          <Captions class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+          <span>Transkript ({{ transcriptSegments.length }})</span>
+        </button>
+
+        <div
+          v-if="showTranscript"
+          class="studio-scroll max-h-40 space-y-1.5 overflow-y-auto rounded-field border border-base-content/10 bg-base-100/60 p-2"
+        >
+          <div
+            v-for="seg in transcriptSegments"
+            :key="seg.id"
+            class="flex items-start gap-2 text-xs leading-snug"
+          >
+            <span class="shrink-0 pt-0.5 font-mono text-[11px] text-base-content/60 tabular-nums">
+              {{ formatTimestamp(seg.startSecs) }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <span
+                class="break-words"
+                :class="seg.excluded ? 'text-base-content/45 line-through' : 'text-base-content/90'"
+              >
+                {{ seg.text }}
+              </span>
+              <span
+                v-if="hasFillerWord(seg)"
+                class="badge badge-warning badge-soft badge-xs ml-1.5 align-middle"
+              >
+                Füllwort
+              </span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-xs btn-ghost btn-square shrink-0"
+              :disabled="disabled"
+              :title="seg.excluded ? 'Satz wieder einschließen' : 'Satz ausschließen'"
+              :aria-label="seg.excluded ? 'Satz wieder einschließen' : 'Satz ausschließen'"
+              @click="toggleSegment(seg)"
+            >
+              <Eye
+                v-if="seg.excluded"
+                class="h-3.5 w-3.5 text-base-content/70"
+                :stroke-width="1.75"
+              />
+              <EyeOff v-else class="h-3.5 w-3.5 text-base-content/70" :stroke-width="1.75" />
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Aktionen -->

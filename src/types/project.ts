@@ -203,6 +203,46 @@ export interface MusicRules {
   nonSpeechClipGainDb: number;
 }
 
+export type WhisperModelSize = 'tiny' | 'base' | 'small';
+
+export interface TranscriptWord {
+  text: string;
+  startSecs: number;
+  endSecs: number;
+  isFiller: boolean;
+}
+
+export interface TranscriptSegment {
+  id: number;
+  startSecs: number;
+  endSecs: number;
+  text: string;
+  words: TranscriptWord[];
+  excluded: boolean;
+}
+
+export interface ClipTranscript {
+  language: string;
+  model: WhisperModelSize;
+  segments: TranscriptSegment[];
+}
+
+export interface WhisperRules {
+  enabled: boolean;
+  model: WhisperModelSize;
+  language: string;
+  removeFillers: boolean;
+  removeLongPauses: boolean;
+  maxPauseSecs: number;
+}
+
+export interface WhisperStatus {
+  binaryAvailable: boolean;
+  binaryPath: string | null;
+  installedModels: WhisperModelSize[];
+  modelsDir: string;
+}
+
 export type DuckingFallbackMode = 'keyframes' | 'segmented' | 'markersOnly';
 
 export interface ExportOptions {
@@ -212,6 +252,7 @@ export interface ExportOptions {
   duckingFallbackMode: DuckingFallbackMode;
   includeChapterMarkers?: boolean;
   includeClipStatusMarkers?: boolean;
+  exportSrtSubtitles?: boolean;
 }
 
 export interface CutRules {
@@ -229,6 +270,7 @@ export interface CutRules {
   targetDurationSecs?: number | null;
   beatSyncEnabled?: boolean;
   beatSyncMaxShiftSecs?: number;
+  whisper?: WhisperRules;
 }
 
 export interface TimelineSettings {
@@ -285,6 +327,7 @@ export interface Clip {
   timelineIndex: number | null;
   sourceBounds: TimeRange | null;
   probeError: string | null;
+  transcript?: ClipTranscript | null;
 }
 
 export interface ProjectFile {
@@ -343,6 +386,17 @@ export interface ProxyGenerationResult {
   cancelled: boolean;
 }
 
+export function createDefaultWhisperRules(): WhisperRules {
+  return {
+    enabled: false,
+    model: 'base',
+    language: 'auto',
+    removeFillers: true,
+    removeLongPauses: true,
+    maxPauseSecs: 1.2,
+  };
+}
+
 export function createDefaultCutRules(): CutRules {
   return {
     trimMode: 'cleanEdges',
@@ -386,6 +440,7 @@ export function createDefaultCutRules(): CutRules {
     targetDurationSecs: null,
     beatSyncEnabled: false,
     beatSyncMaxShiftSecs: 0.5,
+    whisper: createDefaultWhisperRules(),
   };
 }
 
@@ -397,6 +452,7 @@ export function createDefaultExportOptions(): ExportOptions {
     duckingFallbackMode: 'keyframes',
     includeChapterMarkers: true,
     includeClipStatusMarkers: false,
+    exportSrtSubtitles: false,
   };
 }
 

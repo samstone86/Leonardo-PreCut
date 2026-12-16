@@ -650,6 +650,7 @@ mod tests {
                 end_secs: 11.0,
             }),
             probe_error: None,
+            transcript: None,
         }];
         project.camera_offsets = vec![CameraOffset {
             camera_key: "Sony A7 IV".to_string(),

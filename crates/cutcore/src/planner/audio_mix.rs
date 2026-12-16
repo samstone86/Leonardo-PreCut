@@ -840,6 +840,7 @@ mod tests {
             timeline_index: None,
             source_bounds: None,
             probe_error: None,
+            transcript: None,
         }
     }
 

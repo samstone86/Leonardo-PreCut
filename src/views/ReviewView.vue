@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import {
   ArrowRight,
+  Captions,
   Clock,
   Download,
   Film,
@@ -35,6 +36,9 @@ const hasActiveFilters = computed(
 );
 const activeCameraOffsetCount = computed(
   () => store.cameraSummaries.filter((item) => item.currentOffsetSecs !== 0).length,
+);
+const transcribedClipCount = computed(
+  () => clips.value.filter((clip) => Boolean(clip.transcript)).length,
 );
 
 function resetFilters(): void {
@@ -165,7 +169,9 @@ const displayedClips = computed(() => {
     if (query.length > 0) {
       const matchesPath = clip.sourcePath.toLowerCase().includes(query);
       const matchesCamera = (clip.metadata?.cameraModel ?? '').toLowerCase().includes(query);
-      return matchesPath || matchesCamera;
+      const matchesTranscript =
+        clip.transcript?.segments.some((seg) => seg.text.toLowerCase().includes(query)) ?? false;
+      return matchesPath || matchesCamera || matchesTranscript;
     }
 
     return true;
@@ -215,6 +221,10 @@ async function handleClipDecision(clipId: string, decision: ClipDecision): Promi
   } finally {
     updatingClipId.value = null;
   }
+}
+
+function handleToggleTranscriptSegment(clipId: string, segmentId: number, excluded: boolean): void {
+  void store.toggleTranscriptSegment(clipId, segmentId, excluded);
 }
 
 function extractFileName(sourcePath: string): string {
@@ -269,14 +279,14 @@ function handleAddToTimeline(clip: Clip): void {
 
         <!-- Suche, Sortierung & Studio-Aktionen -->
         <div class="flex flex-wrap items-center gap-2">
-          <label class="input input-sm flex w-full items-center gap-2 sm:w-56">
+          <label class="input input-sm flex w-full items-center gap-2 sm:w-64">
             <Search class="h-4 w-4 shrink-0 text-base-content/60" :stroke-width="1.75" />
             <input
               v-model="searchQuery"
               type="search"
               class="grow"
-              placeholder="Dateiname oder Kamera…"
-              aria-label="Dateiname oder Kamera suchen"
+              placeholder="Dateiname, Kamera oder Transkript suchen…"
+              aria-label="Dateiname, Kamera oder Transkript suchen"
             />
           </label>
 
@@ -314,6 +324,20 @@ function handleAddToTimeline(clip: Clip): void {
             <span>Clips analysieren</span>
             <span class="badge badge-xs badge-soft">
               {{ store.analyzedClipCount }} / {{ store.probedClipCount }}
+            </span>
+          </button>
+
+          <button
+            v-if="store.hasProject && store.probedClipCount > 0"
+            type="button"
+            class="btn btn-sm btn-outline"
+            :disabled="store.isBusy"
+            @click="store.transcribeClips()"
+          >
+            <Captions class="h-4 w-4" :stroke-width="1.75" />
+            <span>Transkribieren</span>
+            <span class="badge badge-xs badge-soft">
+              {{ transcribedClipCount }} / {{ store.probedClipCount }}
             </span>
           </button>
 
@@ -398,6 +422,7 @@ function handleAddToTimeline(clip: Clip): void {
               :clip="clip"
               :disabled="store.isBusy || updatingClipId === clip.id"
               @decide="handleClipDecision"
+              @toggle-segment="handleToggleTranscriptSegment"
             />
             <div v-if="cutPlanReasonByClipId[clip.id]" class="flex items-center">
               <span

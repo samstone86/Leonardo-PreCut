@@ -2,7 +2,11 @@
 
 use std::env;
 use std::path::{Path, PathBuf};
+
+use cutcore::models::WhisperModelSize;
 use tauri::{AppHandle, Manager};
+
+const WHISPER_BINARY_NAMES: [&str; 2] = ["whisper-cli", "whisper-main"];
 
 /// User-facing German LGPL notice for the bundled or system FFmpeg binaries.
 pub const FFMPEG_LGPL_NOTICE: &str = "\
@@ -143,4 +147,82 @@ pub fn resolve_ffmpeg_binaries(app: &AppHandle) -> Result<(PathBuf, PathBuf), St
 /// Returns `true` when both `ffmpeg` and `ffprobe` are available (bundled or on `PATH`).
 pub fn check_sidecars_available(app: &AppHandle) -> bool {
     resolve_ffmpeg(app).is_some() && resolve_ffprobe(app).is_some()
+}
+
+/// Resolves the `whisper.cpp` CLI executable (`whisper-cli` or `whisper-main`),
+/// checking bundled sidecars first, then `<app_data_dir>/bin/<exe>`, and finally system `PATH`.
+pub fn resolve_whisper(app: &AppHandle) -> Option<PathBuf> {
+    for name in WHISPER_BINARY_NAMES {
+        if let Some(found) = find_bundled_sidecar(app, name) {
+            return Some(found);
+        }
+    }
+
+    if let Ok(data_dir) = app.path().app_data_dir() {
+        let bin_dir = data_dir.join("bin");
+        for name in WHISPER_BINARY_NAMES {
+            let candidate = bin_dir.join(executable_name(name));
+            if let Some(found) = existing_file(candidate) {
+                return Some(found);
+            }
+        }
+    }
+
+    for name in WHISPER_BINARY_NAMES {
+        if let Some(found) = find_in_system_path(name) {
+            return Some(found);
+        }
+    }
+
+    None
+}
+
+/// Returns `<app_data_dir>/whisper-models`, creating the directory if it does not yet exist.
+pub fn whisper_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let data_dir = match app.path().app_data_dir() {
+        Ok(dir) => dir,
+        Err(err) => {
+            return Err(format!(
+                "Anwendungsdaten-Ordner konnte nicht ermittelt werden: {err}"
+            ));
+        }
+    };
+
+    let models_dir = data_dir.join("whisper-models");
+    if let Err(err) = std::fs::create_dir_all(&models_dir) {
+        return Err(format!(
+            "Whisper-Modellordner '{}' konnte nicht erstellt werden: {err}",
+            models_dir.display()
+        ));
+    }
+
+    Ok(models_dir)
+}
+
+/// Returns the full local file path for a downloaded Whisper GGML model.
+pub fn whisper_model_path(app: &AppHandle, model: WhisperModelSize) -> Result<PathBuf, String> {
+    Ok(whisper_models_dir(app)?.join(model.file_name()))
+}
+
+/// Lists all Whisper GGML models currently installed as non-empty files in the models directory.
+pub fn list_installed_whisper_models(app: &AppHandle) -> Vec<WhisperModelSize> {
+    let Ok(data_dir) = app.path().app_data_dir() else {
+        return Vec::new();
+    };
+    let models_dir = data_dir.join("whisper-models");
+    let candidates = [
+        WhisperModelSize::Tiny,
+        WhisperModelSize::Base,
+        WhisperModelSize::Small,
+    ];
+
+    candidates
+        .into_iter()
+        .filter(|model| {
+            let path = models_dir.join(model.file_name());
+            std::fs::metadata(&path)
+                .map(|meta| meta.is_file() && meta.len() > 0)
+                .unwrap_or(false)
+        })
+        .collect()
 }

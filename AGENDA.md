@@ -23,4 +23,4 @@
 - [x] **M16 – Ziel-Gesamtlänge (Cutdown), FCPXML-Marker & Lokaler Beat-Sync**: Hybrider Cutdown-Modus (proportionales Ausdünnen pro Tag/Ort, Schutz für Favoriten, gesperrte Clips & Sprache), FCPXML-Kapitel- & Clip-Status-Marker (Tages-/Ortswechsel, Favorit, Sprache, 9:16), lokale Onset-/Beat-Erkennung für Musiktracks inkl. Auto-Beat-Sync und Beat-Snapping in der Timeline.
 
 ## Version 3 (Geplant)
-- [ ] **M17 – Lokales Whisper (whisper.cpp Sidecar, Transkript, Füllwörter/Pausen & SRT-Export)**: Lokale Spracherkennung über `whisper.cpp`-Sidecar, Wort-Zeitstempel & durchsuchbares Transkript, automatische Erkennung/Entfernung von Füllwörtern & langen Pausen sowie SRT-Untertitel-Export.
+- [x] **M17 – Lokales Whisper (whisper.cpp Sidecar, Transkript, Füllwörter/Pausen & SRT-Export)**: Lokale Spracherkennung über `whisper.cpp`-Sidecar, Wort-Zeitstempel & durchsuchbares Transkript, automatische Erkennung/Entfernung von Füllwörtern & langen Pausen sowie SRT-Untertitel-Export.

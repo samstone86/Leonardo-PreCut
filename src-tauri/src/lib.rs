@@ -7,18 +7,22 @@
 pub mod sidecar;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use cutcore::analysis::evaluate_clip_decision;
 use cutcore::camera_sync::{normalize_camera_key, summarize_cameras, CameraGroupSummary};
+use cutcore::error::CutError;
 use cutcore::fcpxml::{export_fcpxml_v2_to_file, import_fcpxml_file, ImportedClipRef};
 use cutcore::import::{detect_dominant_timeline_settings, scan_folders_recursive};
 use cutcore::models::{
-    AnalysisCacheKey, CameraOffset, Clip, ClipDecision, CutPlan, CutRules, ExportOptions,
-    ImportSource, MusicTrack, ProjectFile, SortOrder, TimelineSettings,
+    AnalysisCacheKey, CameraOffset, Clip, ClipDecision, ClipTranscript, CutPlan, CutRules,
+    ExportOptions, ImportSource, MusicTrack, ProjectFile, SortOrder, TimelineSettings,
+    WhisperModelSize,
 };
 use cutcore::peaks::{detect_beats_from_peaks, get_or_compute_audio_peaks, AudioPeaks};
 use cutcore::pipeline::{
@@ -31,6 +35,7 @@ use cutcore::probe::probe_audio_duration;
 use cutcore::project_store;
 use cutcore::proxies::{generate_proxies_for_cut_plan, ProxyGenerationResult, ProxyProgress};
 use cutcore::thumbnails::{are_thumbnails_valid, DEFAULT_THUMBNAIL_COUNT};
+use cutcore::whisper::{export_srt_to_file, transcribe_clip_with_whisper};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -100,6 +105,19 @@ pub struct AppInfo {
     pub ffmpeg_license_notice: String,
     pub sidecar_available: bool,
 }
+
+/// Availability status of local `whisper.cpp` binary and downloaded GGML models.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WhisperStatus {
+    pub binary_available: bool,
+    pub binary_path: Option<String>,
+    pub installed_models: Vec<WhisperModelSize>,
+    pub models_dir: String,
+}
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Emits a [`JobProgressEvent`] to all frontend listeners without panicking.
 pub fn emit_job_progress(app: &AppHandle, event: &JobProgressEvent) {
@@ -475,6 +493,7 @@ fn clip_from_imported_ref(clip_ref: ImportedClipRef, idx: usize) -> Clip {
         timeline_index: Some(clip_ref.timeline_index),
         source_bounds: clip_ref.source_bounds,
         probe_error,
+        transcript: None,
     }
 }
 
@@ -550,6 +569,7 @@ async fn import_folders(
                     timeline_index: None,
                     source_bounds: None,
                     probe_error,
+                    transcript: None,
                 }
             })
             .collect();
@@ -1574,6 +1594,22 @@ async fn export_fcpxml(
         format!("FCPXML-Datei konnte nicht exportiert werden: {err}")
     })?;
 
+    if project.export_options.export_srt_subtitles {
+        let srt_path = export_srt_to_file(&out_path, &plan, &project.clips).map_err(|err| {
+            error!(
+                error = %err,
+                path = %out_path.display(),
+                "Failed to export SRT subtitles"
+            );
+            format!("SRT-Untertitel konnten nicht exportiert werden: {err}")
+        })?;
+        info!(
+            name = %project.name,
+            srt_path = %srt_path.display(),
+            "Exported SRT subtitles"
+        );
+    }
+
     project.last_cut_plan = Some(plan);
     project_store::save_project(project).map_err(|err| {
         error!(error = %err, dir = %project.project_dir.display(), "Failed to save project after FCPXML export");
@@ -1612,6 +1648,428 @@ async fn reveal_in_folder(path: String, app: AppHandle) -> Result<(), String> {
 async fn cancel_current_job(state: State<'_, AppState>) -> Result<(), String> {
     state.request_cancel();
     info!("Cancellation requested for current job");
+    Ok(())
+}
+
+/// Builds the current [`WhisperStatus`] snapshot from sidecar resolution and models directory.
+fn build_whisper_status(app: &AppHandle) -> Result<WhisperStatus, String> {
+    let binary = sidecar::resolve_whisper(app);
+    let models_dir = sidecar::whisper_models_dir(app)?;
+    let installed_models = sidecar::list_installed_whisper_models(app);
+
+    Ok(WhisperStatus {
+        binary_available: binary.is_some(),
+        binary_path: binary.map(|p| p.display().to_string()),
+        installed_models,
+        models_dir: models_dir.display().to_string(),
+    })
+}
+
+/// Returns availability of the local `whisper.cpp` CLI and installed GGML models.
+#[tauri::command]
+async fn get_whisper_status(app: AppHandle) -> Result<WhisperStatus, String> {
+    build_whisper_status(&app)
+}
+
+/// Downloads a Whisper GGML model file via `curl` into `<app_data_dir>/whisper-models`.
+#[tauri::command]
+async fn download_whisper_model(
+    model: WhisperModelSize,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<WhisperStatus, String> {
+    let target_path = sidecar::whisper_model_path(&app, model)?;
+    let tmp_path = target_path.with_extension("bin.part");
+    let url = model.download_url();
+    let file_name = model.file_name().to_string();
+
+    state.reset_cancel();
+    let cancel_flag = Arc::clone(&state.cancel_flag);
+    let app_handle = app.clone();
+
+    emit_job_progress(
+        &app,
+        &JobProgressEvent {
+            job_type: "whisper-model".to_string(),
+            done: 0,
+            total: 1,
+            current_file: Some(file_name.clone()),
+            cancelled: false,
+        },
+    );
+
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let _ = std::fs::remove_file(&tmp_path);
+
+        let mut cmd = Command::new("curl");
+        cmd.args(["-fL", "--retry", "2", "-o"])
+            .arg(&tmp_path)
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+
+        let mut child = cmd.spawn().map_err(|err| {
+            error!(error = %err, "Failed to spawn curl for Whisper model download");
+            format!("Whisper-Modell konnte nicht heruntergeladen werden (curl): {err}")
+        })?;
+
+        let status = loop {
+            if cancel_flag.load(Ordering::SeqCst) {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = std::fs::remove_file(&tmp_path);
+                emit_job_progress(
+                    &app_handle,
+                    &JobProgressEvent {
+                        job_type: "whisper-model".to_string(),
+                        done: 0,
+                        total: 1,
+                        current_file: Some(file_name.clone()),
+                        cancelled: true,
+                    },
+                );
+                return Err("Download des Whisper-Modells wurde abgebrochen.".to_string());
+            }
+
+            match child.try_wait() {
+                Ok(Some(exit_status)) => break exit_status,
+                Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+                Err(err) => {
+                    let _ = child.kill();
+                    let _ = std::fs::remove_file(&tmp_path);
+                    return Err(format!(
+                        "Fehler beim Überwachen des Modell-Downloads: {err}"
+                    ));
+                }
+            }
+        };
+
+        if !status.success() {
+            let mut stderr_buf = String::new();
+            if let Some(mut stderr) = child.stderr.take() {
+                let _ = stderr.read_to_string(&mut stderr_buf);
+            }
+            let _ = std::fs::remove_file(&tmp_path);
+            let detail = stderr_buf.trim();
+            if detail.is_empty() {
+                return Err(format!(
+                    "Download von '{file_name}' fehlgeschlagen (Exit-Code: {status})."
+                ));
+            }
+            return Err(format!(
+                "Download von '{file_name}' fehlgeschlagen: {detail}"
+            ));
+        }
+
+        let file_size = std::fs::metadata(&tmp_path)
+            .map(|meta| if meta.is_file() { meta.len() } else { 0 })
+            .unwrap_or(0);
+        if file_size == 0 {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(format!(
+                "Heruntergeladene Modelldatei '{file_name}' ist leer oder ungültig."
+            ));
+        }
+
+        if target_path.exists() {
+            let _ = std::fs::remove_file(&target_path);
+        }
+        std::fs::rename(&tmp_path, &target_path).map_err(|err| {
+            let _ = std::fs::remove_file(&tmp_path);
+            error!(
+                error = %err,
+                target = %target_path.display(),
+                "Failed to move downloaded Whisper model into place"
+            );
+            format!("Whisper-Modell konnte nicht gespeichert werden: {err}")
+        })?;
+
+        emit_job_progress(
+            &app_handle,
+            &JobProgressEvent {
+                job_type: "whisper-model".to_string(),
+                done: 1,
+                total: 1,
+                current_file: Some(file_name),
+                cancelled: false,
+            },
+        );
+
+        Ok(())
+    })
+    .await
+    .map_err(|err| {
+        error!(error = %err, "Background download_whisper_model task failed");
+        format!("Modell-Download wurde unerwartet unterbrochen: {err}")
+    })??;
+
+    info!(?model, "Downloaded Whisper GGML model");
+    build_whisper_status(&app)
+}
+
+/// Transcribes all non-rejected probed clips in the active project using local `whisper.cpp`,
+/// stores transcripts on each clip, persists the project, and returns the updated state.
+#[tauri::command]
+async fn transcribe_clips(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ProjectFile, String> {
+    let Some(whisper_bin) = sidecar::resolve_whisper(&app) else {
+        return Err(
+            "Whisper-CLI (whisper-cli / whisper-main) wurde nicht gefunden. Bitte installieren Sie whisper.cpp im Sidecar-Ordner, unter Anwendungsdaten/bin oder im System-PATH."
+                .to_string(),
+        );
+    };
+
+    let (ffmpeg_bin, _ffprobe_bin) = sidecar::resolve_ffmpeg_binaries(&app)?;
+
+    let (project_dir, whisper_rules, clips_to_transcribe) = {
+        let guard = state.project.lock().await;
+        let Some(project) = guard.as_ref() else {
+            return Err(NO_PROJECT_ERROR.to_string());
+        };
+
+        let eligible: Vec<Clip> = project
+            .clips
+            .iter()
+            .filter(|c| c.decision != ClipDecision::Rejected && c.metadata.is_some())
+            .cloned()
+            .collect();
+
+        if eligible.is_empty() {
+            return Ok(project.clone());
+        }
+
+        (
+            project.project_dir.clone(),
+            project.rules.whisper.clone(),
+            eligible,
+        )
+    };
+
+    let model_path = sidecar::whisper_model_path(&app, whisper_rules.model)?;
+    let model_ready = std::fs::metadata(&model_path)
+        .map(|meta| meta.is_file() && meta.len() > 0)
+        .unwrap_or(false);
+    if !model_ready {
+        return Err(format!(
+            "Das Whisper-Modell '{}' ist nicht installiert. Bitte laden Sie es zuerst herunter.",
+            whisper_rules.model.file_name()
+        ));
+    }
+
+    state.reset_cancel();
+    let cancel_flag = Arc::clone(&state.cancel_flag);
+    let app_handle = app.clone();
+
+    let (transcripts, cancelled) = tokio::task::spawn_blocking(move || {
+        let total = clips_to_transcribe.len() as u64;
+        let mut results: HashMap<String, ClipTranscript> = HashMap::new();
+        let mut was_cancelled = false;
+
+        for (idx, clip) in clips_to_transcribe.iter().enumerate() {
+            let file_label = clip
+                .source_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(ToString::to_string);
+
+            if cancel_flag.load(Ordering::SeqCst) {
+                was_cancelled = true;
+                emit_job_progress(
+                    &app_handle,
+                    &JobProgressEvent {
+                        job_type: "whisper".to_string(),
+                        done: idx as u64,
+                        total,
+                        current_file: file_label,
+                        cancelled: true,
+                    },
+                );
+                break;
+            }
+
+            emit_job_progress(
+                &app_handle,
+                &JobProgressEvent {
+                    job_type: "whisper".to_string(),
+                    done: idx as u64,
+                    total,
+                    current_file: file_label.clone(),
+                    cancelled: false,
+                },
+            );
+
+            match transcribe_clip_with_whisper(
+                &whisper_bin,
+                &ffmpeg_bin,
+                &model_path,
+                &project_dir,
+                clip,
+                &whisper_rules.language,
+                whisper_rules.model,
+                &cancel_flag,
+            ) {
+                Ok(transcript) => {
+                    results.insert(clip.id.clone(), transcript);
+                }
+                Err(CutError::Cancelled) => {
+                    was_cancelled = true;
+                    emit_job_progress(
+                        &app_handle,
+                        &JobProgressEvent {
+                            job_type: "whisper".to_string(),
+                            done: idx as u64,
+                            total,
+                            current_file: file_label,
+                            cancelled: true,
+                        },
+                    );
+                    break;
+                }
+                Err(err) => {
+                    warn!(
+                        clip_id = %clip.id,
+                        path = %clip.source_path.display(),
+                        error = %err,
+                        "Whisper transcription failed for clip"
+                    );
+                }
+            }
+        }
+
+        if !was_cancelled {
+            emit_job_progress(
+                &app_handle,
+                &JobProgressEvent {
+                    job_type: "whisper".to_string(),
+                    done: total,
+                    total,
+                    current_file: None,
+                    cancelled: false,
+                },
+            );
+        }
+
+        (results, was_cancelled)
+    })
+    .await
+    .map_err(|err| {
+        error!(error = %err, "Background transcribe_clips task failed");
+        format!("Transkription wurde unerwartet unterbrochen: {err}")
+    })?;
+
+    let mut guard = state.project.lock().await;
+    let Some(project) = guard.as_mut() else {
+        return Err(NO_PROJECT_ERROR.to_string());
+    };
+
+    let mut updated_count = 0usize;
+    for clip in &mut project.clips {
+        if let Some(transcript) = transcripts.get(&clip.id) {
+            clip.transcript = Some(transcript.clone());
+            updated_count += 1;
+        }
+    }
+
+    project_store::save_project(project).map_err(|err| {
+        error!(
+            error = %err,
+            dir = %project.project_dir.display(),
+            "Failed to save project after Whisper transcription"
+        );
+        format!("Projekt konnte nach der Transkription nicht gespeichert werden: {err}")
+    })?;
+
+    info!(
+        name = %project.name,
+        transcribed_count = updated_count,
+        cancelled,
+        "Completed Whisper transcription"
+    );
+
+    Ok(project.clone())
+}
+
+/// Toggles the `excluded` flag on a single transcript segment and persists the project on a
+/// background blocking worker without returning the full multi-megabyte project over IPC.
+#[tauri::command]
+async fn toggle_transcript_segment(
+    clip_id: String,
+    segment_id: usize,
+    excluded: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let trimmed_id = clip_id.trim();
+    if trimmed_id.is_empty() {
+        return Err("Es wurde keine gültige Clip-ID angegeben.".to_string());
+    }
+
+    let (snapshot, project_name, project_dir) = {
+        let mut guard = state.project.lock().await;
+        let Some(project) = guard.as_mut() else {
+            return Err(NO_PROJECT_ERROR.to_string());
+        };
+
+        let Some(clip) = project.clips.iter_mut().find(|c| c.id == trimmed_id) else {
+            return Err(format!(
+                "Clip mit der ID '{trimmed_id}' wurde im aktuellen Projekt nicht gefunden."
+            ));
+        };
+
+        let Some(transcript) = clip.transcript.as_mut() else {
+            return Err(format!(
+                "Für Clip '{trimmed_id}' liegt noch kein Transkript vor."
+            ));
+        };
+
+        let Some(segment) = transcript
+            .segments
+            .iter_mut()
+            .find(|seg| seg.id == segment_id)
+        else {
+            return Err(format!(
+                "Transkript-Segment {segment_id} wurde in Clip '{trimmed_id}' nicht gefunden."
+            ));
+        };
+
+        segment.excluded = excluded;
+        (
+            project.clone(),
+            project.name.clone(),
+            project.project_dir.clone(),
+        )
+    };
+
+    tokio::task::spawn_blocking(move || project_store::save_project(&snapshot))
+        .await
+        .map_err(|err| {
+            error!(error = %err, "Background save for transcript segment toggle failed");
+            format!("Transkript-Änderung konnte nicht gespeichert werden: {err}")
+        })?
+        .map_err(|err| {
+            error!(
+                error = %err,
+                dir = %project_dir.display(),
+                "Failed to save project after toggling transcript segment"
+            );
+            format!("Transkript-Änderung konnte nicht gespeichert werden: {err}")
+        })?;
+
+    info!(
+        name = %project_name,
+        clip_id = %trimmed_id,
+        segment_id,
+        excluded,
+        "Toggled transcript segment"
+    );
     Ok(())
 }
 
@@ -1672,6 +2130,10 @@ pub fn run() {
             reveal_in_folder,
             cancel_current_job,
             get_app_info,
+            get_whisper_status,
+            download_whisper_model,
+            transcribe_clips,
+            toggle_transcript_segment,
         ])
         .run(tauri::generate_context!());
 

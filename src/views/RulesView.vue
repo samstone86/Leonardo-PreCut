@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch, type Component } from 'vue';
+import { computed, onMounted, reactive, ref, watch, type Component } from 'vue';
 import {
   AlertTriangle,
   ArrowRight,
+  Captions,
+  CheckCircle2,
+  Download,
   Monitor,
   Music,
   RotateCcw,
@@ -16,6 +19,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import {
   createDefaultCutRules,
   createDefaultTimelineSettings,
+  createDefaultWhisperRules,
   VARIETY_PRESET_DEFAULTS,
   type CutRules,
   type JlCutRules,
@@ -23,9 +27,11 @@ import {
   type TimelineSettings,
   type VarietyPreset,
   type VarietyRules,
+  type WhisperModelSize,
+  type WhisperRules,
 } from '@/types/project';
 
-type RulesCategoryId = 'cut' | 'audio' | 'variety' | 'music' | 'timeline';
+type RulesCategoryId = 'cut' | 'audio' | 'variety' | 'music' | 'timeline' | 'whisper';
 
 interface CategoryTab {
   id: RulesCategoryId;
@@ -39,6 +45,7 @@ const CATEGORY_TABS: ReadonlyArray<CategoryTab> = [
   { id: 'variety', label: 'Abwechslung', icon: Shuffle },
   { id: 'music', label: 'J/L-Cuts, Musik & Beat-Sync', icon: Music },
   { id: 'timeline', label: 'Timeline-Format', icon: Monitor },
+  { id: 'whisper', label: 'Whisper (V3)', icon: Captions },
 ];
 
 const RESOLUTION_PRESETS = [
@@ -76,6 +83,12 @@ const TARGET_DURATION_PRESETS: ReadonlyArray<{ mins: number; label: string }> = 
   { mins: 30, label: '30 Min.' },
 ];
 
+const WHISPER_MODEL_LABELS: Record<WhisperModelSize, string> = {
+  tiny: 'Tiny',
+  base: 'Base',
+  small: 'Small',
+};
+
 const store = useProjectStore();
 const activeCategory = ref<RulesCategoryId>('cut');
 
@@ -86,6 +99,7 @@ type RulesFormState = CutRules & {
   targetDurationSecs: number | null;
   beatSyncEnabled: boolean;
   beatSyncMaxShiftSecs: number;
+  whisper: WhisperRules;
 };
 
 const DEFAULT_CUT_RULES = createDefaultCutRules();
@@ -108,6 +122,8 @@ const DEFAULT_MUSIC_RULES: MusicRules = DEFAULT_CUT_RULES.music ?? {
   gapBridgeSecs: 1.5,
   nonSpeechClipGainDb: -6.0,
 };
+const DEFAULT_WHISPER_RULES: WhisperRules =
+  DEFAULT_CUT_RULES.whisper ?? createDefaultWhisperRules();
 
 function createInitialRulesForm(): RulesFormState {
   const defaults = createDefaultCutRules();
@@ -119,6 +135,7 @@ function createInitialRulesForm(): RulesFormState {
     targetDurationSecs: defaults.targetDurationSecs ?? null,
     beatSyncEnabled: defaults.beatSyncEnabled ?? false,
     beatSyncMaxShiftSecs: defaults.beatSyncMaxShiftSecs ?? 0.5,
+    whisper: { ...(defaults.whisper ?? DEFAULT_WHISPER_RULES) },
   };
 }
 
@@ -158,6 +175,7 @@ function syncFromStore(): void {
       : 15;
   rulesForm.beatSyncEnabled = srcRules.beatSyncEnabled ?? false;
   rulesForm.beatSyncMaxShiftSecs = srcRules.beatSyncMaxShiftSecs ?? 0.5;
+  rulesForm.whisper = { ...(srcRules.whisper ?? DEFAULT_WHISPER_RULES) };
 
   unlimitedMaxLength.value = srcRules.maxClipDurationSecs === null;
   maxLengthInput.value = srcRules.maxClipDurationSecs ?? 15;
@@ -177,6 +195,12 @@ watch(
   },
   { immediate: true },
 );
+
+onMounted(() => {
+  if (store.isTauri) {
+    void store.refreshWhisperStatus();
+  }
+});
 
 const resolutionPreset = computed({
   get(): string {
@@ -324,6 +348,19 @@ const beatSyncSummary = computed(() => {
   return `Aktiv (±${shift} s)`;
 });
 
+const whisperSummary = computed(() => {
+  if (!rulesForm.whisper.enabled) {
+    return 'Aus';
+  }
+  const modelLabel = WHISPER_MODEL_LABELS[rulesForm.whisper.model] ?? rulesForm.whisper.model;
+  const langLabel = rulesForm.whisper.language.toUpperCase();
+  return `Aktiv (${modelLabel} · ${langLabel})`;
+});
+
+const isSelectedWhisperModelInstalled = computed(() =>
+  Boolean(store.whisperStatus?.installedModels.includes(rulesForm.whisper.model)),
+);
+
 const formatSummary = computed(() => {
   const fpsKey = `${timelineForm.fpsNum}/${timelineForm.fpsDen}`;
   const fpsLabel =
@@ -347,6 +384,7 @@ const hasUnsavedChanges = computed(() => {
   const srcTargetDurationSecs = srcRules.targetDurationSecs ?? null;
   const srcBeatSyncEnabled = srcRules.beatSyncEnabled ?? false;
   const srcBeatSyncMaxShiftSecs = srcRules.beatSyncMaxShiftSecs ?? 0.5;
+  const srcWhisper = srcRules.whisper ?? DEFAULT_WHISPER_RULES;
   const srcTimeline = project.timeline;
   const effectiveMaxLength = unlimitedMaxLength.value ? null : Number(maxLengthInput.value);
   const effectiveTargetDurationSecs = targetDurationEnabled.value
@@ -394,6 +432,12 @@ const hasUnsavedChanges = computed(() => {
     Number(rulesForm.music.nonSpeechClipGainDb) !== srcMusic.nonSpeechClipGainDb ||
     rulesForm.beatSyncEnabled !== srcBeatSyncEnabled ||
     Number(rulesForm.beatSyncMaxShiftSecs) !== srcBeatSyncMaxShiftSecs ||
+    rulesForm.whisper.enabled !== srcWhisper.enabled ||
+    rulesForm.whisper.model !== srcWhisper.model ||
+    rulesForm.whisper.language !== srcWhisper.language ||
+    rulesForm.whisper.removeFillers !== srcWhisper.removeFillers ||
+    rulesForm.whisper.removeLongPauses !== srcWhisper.removeLongPauses ||
+    Number(rulesForm.whisper.maxPauseSecs) !== srcWhisper.maxPauseSecs ||
     Number(timelineForm.fpsNum) !== srcTimeline.fpsNum ||
     Number(timelineForm.fpsDen) !== srcTimeline.fpsDen ||
     Number(timelineForm.width) !== srcTimeline.width ||
@@ -463,6 +507,14 @@ async function saveSettings(): Promise<boolean> {
       : null,
     beatSyncEnabled: rulesForm.beatSyncEnabled,
     beatSyncMaxShiftSecs: Number(rulesForm.beatSyncMaxShiftSecs),
+    whisper: {
+      enabled: rulesForm.whisper.enabled,
+      model: rulesForm.whisper.model,
+      language: rulesForm.whisper.language,
+      removeFillers: rulesForm.whisper.removeFillers,
+      removeLongPauses: rulesForm.whisper.removeLongPauses,
+      maxPauseSecs: Number(rulesForm.whisper.maxPauseSecs),
+    },
   };
 
   const timelinePayload: TimelineSettings = {
@@ -503,6 +555,10 @@ async function handleGenerateCutPlan(): Promise<void> {
   }
 
   await store.generateCutPlan();
+}
+
+async function handleDownloadWhisperModel(): Promise<void> {
+  await store.downloadWhisperModel(rulesForm.whisper.model);
 }
 </script>
 
@@ -1430,6 +1486,154 @@ async function handleGenerateCutPlan(): Promise<void> {
               </span>
             </div>
           </template>
+
+          <!-- 6. Whisper (V3) -->
+          <template v-else-if="activeCategory === 'whisper'">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <Captions class="h-5 w-5 text-primary" :stroke-width="1.75" />
+                <h2 class="text-lg font-semibold">Lokales Whisper (V3)</h2>
+              </div>
+              <span
+                v-if="store.whisperStatus?.binaryAvailable"
+                class="badge badge-success badge-soft gap-1.5"
+              >
+                <CheckCircle2 class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+                whisper-cli bereit
+              </span>
+              <span v-else class="badge badge-warning badge-soft gap-1.5">
+                <AlertTriangle class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+                whisper-cli nicht erkannt — bitte im Sidecar-Ordner oder PATH installieren
+              </span>
+            </div>
+
+            <fieldset class="fieldset min-w-0 space-y-3">
+              <legend class="fieldset-legend">Lokale Spracherkennung (whisper.cpp)</legend>
+
+              <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+                <span class="text-sm font-medium">Lokale Whisper-Transkription aktivieren</span>
+                <input
+                  v-model="rulesForm.whisper.enabled"
+                  type="checkbox"
+                  class="toggle toggle-primary"
+                  :disabled="store.isBusy"
+                />
+              </label>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <fieldset class="fieldset min-w-0">
+                  <legend class="fieldset-legend">Whisper-Sprachmodell</legend>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <select
+                      v-model="rulesForm.whisper.model"
+                      class="select min-w-0 flex-1"
+                      :disabled="store.isBusy"
+                    >
+                      <option value="tiny">Tiny (~75 MB · sehr schnell)</option>
+                      <option value="base">Base (~142 MB · empfohlen)</option>
+                      <option value="small">Small (~466 MB · hohe Genauigkeit)</option>
+                    </select>
+                    <span
+                      v-if="isSelectedWhisperModelInstalled"
+                      class="badge badge-success badge-soft shrink-0 gap-1"
+                    >
+                      <CheckCircle2 class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+                      Installiert
+                    </span>
+                    <button
+                      v-else
+                      type="button"
+                      class="btn btn-sm btn-outline shrink-0 gap-1.5"
+                      :disabled="store.isBusy || !store.isTauri"
+                      @click="handleDownloadWhisperModel"
+                    >
+                      <Download class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
+                      Modell herunterladen
+                    </button>
+                  </div>
+                  <p class="text-xs leading-relaxed text-base-content/70">
+                    Lokale GGML-Modelle werden einmalig heruntergeladen und vollständig offline
+                    ausgeführt.
+                  </p>
+                </fieldset>
+
+                <fieldset class="fieldset min-w-0">
+                  <legend class="fieldset-legend">Sprache</legend>
+                  <select
+                    v-model="rulesForm.whisper.language"
+                    class="select w-full"
+                    :disabled="store.isBusy"
+                  >
+                    <option value="auto">Automatisch erkennen</option>
+                    <option value="de">Deutsch</option>
+                    <option value="en">Englisch</option>
+                  </select>
+                  <p class="text-xs leading-relaxed text-base-content/70">
+                    Eine feste Sprache erhöht Erkennungsgenauigkeit und Geschwindigkeit bei
+                    einsprachigen Projekten.
+                  </p>
+                </fieldset>
+              </div>
+            </fieldset>
+
+            <div class="divider my-0"></div>
+
+            <fieldset class="fieldset min-w-0 space-y-3">
+              <legend class="fieldset-legend">Füllwörter &amp; Sprechpausen</legend>
+
+              <div
+                class="space-y-3"
+                :class="{ 'opacity-55 transition-opacity': !rulesForm.whisper.enabled }"
+              >
+                <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+                  <span class="text-sm">Füllwörter („ähm“, „öhm“) erkennen</span>
+                  <input
+                    v-model="rulesForm.whisper.removeFillers"
+                    type="checkbox"
+                    class="toggle toggle-accent"
+                    :disabled="store.isBusy || !rulesForm.whisper.enabled"
+                  />
+                </label>
+
+                <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+                  <span class="text-sm">Lange Sprechpausen entfernen</span>
+                  <input
+                    v-model="rulesForm.whisper.removeLongPauses"
+                    type="checkbox"
+                    class="toggle toggle-accent"
+                    :disabled="store.isBusy || !rulesForm.whisper.enabled"
+                  />
+                </label>
+
+                <fieldset
+                  class="fieldset min-w-0 sm:max-w-xs"
+                  :class="{
+                    'opacity-55 transition-opacity':
+                      !rulesForm.whisper.enabled || !rulesForm.whisper.removeLongPauses,
+                  }"
+                >
+                  <legend class="fieldset-legend">Max. Pause (Sek.)</legend>
+                  <input
+                    v-model.number="rulesForm.whisper.maxPauseSecs"
+                    type="number"
+                    min="0.3"
+                    max="5.0"
+                    step="0.1"
+                    class="input w-full"
+                    :disabled="
+                      store.isBusy ||
+                      !rulesForm.whisper.enabled ||
+                      !rulesForm.whisper.removeLongPauses
+                    "
+                  />
+                  <p class="text-xs leading-relaxed text-base-content/70">
+                    Pausen über diesem Schwellenwert (0,3–5,0 s, Standard: 1,2 s) werden als kürzbar
+                    markiert.
+                  </p>
+                </fieldset>
+              </div>
+            </fieldset>
+          </template>
         </section>
       </div>
 
@@ -1495,6 +1699,16 @@ async function handleGenerateCutPlan(): Promise<void> {
                 "
               >
                 {{ beatSyncSummary }}
+              </dd>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 py-2">
+              <dt class="text-base-content/65">Whisper</dt>
+              <dd
+                class="text-right font-medium"
+                :class="rulesForm.whisper.enabled ? 'text-primary' : 'text-base-content/60'"
+              >
+                {{ whisperSummary }}
               </dd>
             </div>
 

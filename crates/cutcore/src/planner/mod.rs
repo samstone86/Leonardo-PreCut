@@ -11,7 +11,7 @@ pub mod trim;
 pub mod variety;
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::Utc;
 
@@ -131,7 +131,132 @@ fn finalize_plan_passes(
             timeline,
         );
     }
+    if rules.whisper.enabled {
+        plan.total_duration = apply_whisper_transcript_trim(
+            &mut plan.entries,
+            clips,
+            rules.min_clip_duration_secs,
+            timeline,
+        );
+    }
     apply_jl_cuts_and_fades(&mut plan.entries, clips, rules, timeline);
+}
+
+/// Trims leading and trailing manually excluded transcript segments off unlocked entries when
+/// `rules.whisper.enabled` is true, preserving at least `min_clip_duration_secs` and recomputing
+/// exact [`RationalTime`] timeline offsets.
+fn apply_whisper_transcript_trim(
+    entries: &mut [CutEntry],
+    clips: &[Clip],
+    min_clip_duration_secs: f64,
+    timeline: &TimelineSettings,
+) -> RationalTime {
+    let mut clip_map: HashMap<&str, &Clip> = HashMap::with_capacity(clips.len());
+    for clip in clips {
+        clip_map.insert(clip.id.as_str(), clip);
+    }
+
+    let mut running_offset = RationalTime::zero();
+
+    for entry in entries.iter_mut() {
+        if !entry.locked {
+            if let Some(transcript) = clip_map
+                .get(entry.clip_id.as_str())
+                .and_then(|clip| clip.transcript.as_ref())
+            {
+                trim_entry_for_excluded_transcript(
+                    entry,
+                    &transcript.segments,
+                    min_clip_duration_secs,
+                    timeline,
+                );
+            }
+        }
+
+        entry.timeline_offset = running_offset;
+        if let Ok(next_offset) = running_offset.add(entry.duration) {
+            running_offset = next_offset;
+        }
+    }
+
+    running_offset
+}
+
+fn trim_entry_for_excluded_transcript(
+    entry: &mut CutEntry,
+    segments: &[crate::models::TranscriptSegment],
+    min_clip_duration_secs: f64,
+    timeline: &TimelineSettings,
+) {
+    let orig_in = entry.in_point.to_seconds();
+    let orig_out = orig_in + entry.duration.to_seconds();
+    if orig_out <= orig_in {
+        return;
+    }
+
+    let mut excluded: Vec<(f64, f64)> = segments
+        .iter()
+        .filter(|seg| seg.excluded && seg.end_secs > seg.start_secs)
+        .map(|seg| (seg.start_secs, seg.end_secs))
+        .collect();
+    if excluded.is_empty() {
+        return;
+    }
+
+    let mut new_in = orig_in;
+    excluded.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for &(start, end) in &excluded {
+        if start <= new_in + 0.05 && end > new_in {
+            new_in = end.min(orig_out);
+        }
+    }
+
+    let mut new_out = orig_out;
+    excluded.sort_by(|a, b| b.1.total_cmp(&a.1));
+    for &(start, end) in &excluded {
+        if end >= new_out - 0.05 && start < new_out {
+            new_out = start.max(new_in);
+        }
+    }
+
+    if new_out - new_in + MIN_DURATION_EPSILON_SECS < min_clip_duration_secs {
+        return;
+    }
+    if (new_in - orig_in).abs() < 1e-6 && (new_out - orig_out).abs() < 1e-6 {
+        return;
+    }
+
+    let Ok(in_exact) = seconds_to_exact_frames(new_in, timeline.fps_num, timeline.fps_den) else {
+        return;
+    };
+    let Ok(out_exact) = seconds_to_exact_frames(new_out, timeline.fps_num, timeline.fps_den) else {
+        return;
+    };
+    let in_frames = in_exact.round() as i64;
+    let out_frames = out_exact.round() as i64;
+    if out_frames <= in_frames {
+        return;
+    }
+
+    let Ok(snapped_in) = RationalTime::from_frames(in_frames, timeline.fps_num, timeline.fps_den)
+    else {
+        return;
+    };
+    let Ok(snapped_out) = RationalTime::from_frames(out_frames, timeline.fps_num, timeline.fps_den)
+    else {
+        return;
+    };
+    let Ok(snapped_dur) = snapped_out.sub(snapped_in) else {
+        return;
+    };
+    if snapped_dur.num <= 0
+        || snapped_dur.to_seconds() + MIN_DURATION_EPSILON_SECS < min_clip_duration_secs
+    {
+        return;
+    }
+
+    entry.in_point = snapped_in;
+    entry.duration = snapped_dur;
 }
 
 /// Core cut-plan builder shared by fresh planning and lock-preserving recalculation
@@ -593,6 +718,7 @@ mod tests {
             timeline_index: None,
             source_bounds: None,
             probe_error: None,
+            transcript: None,
         }
     }
 

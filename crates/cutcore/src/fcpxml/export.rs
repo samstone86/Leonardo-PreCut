@@ -202,6 +202,7 @@ pub fn export_fcpxml(
         ducking_fallback_mode: DuckingFallbackMode::Keyframes,
         include_chapter_markers: false,
         include_clip_status_markers: false,
+        export_srt_subtitles: false,
     };
     export_fcpxml_v2(
         project_name,
@@ -1623,6 +1624,7 @@ mod tests {
             timeline_index: None,
             source_bounds: None,
             probe_error: None,
+            transcript: None,
         }
     }
 
@@ -1749,6 +1751,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: false,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1798,6 +1801,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: false,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1831,6 +1835,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: false,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1872,6 +1877,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Segmented,
             include_chapter_markers: false,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1916,6 +1922,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::MarkersOnly,
             include_chapter_markers: false,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
 
         let xml = export_fcpxml_v2(
@@ -1970,6 +1977,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: true,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
 
         let started = Instant::now();
@@ -2032,6 +2040,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: true,
             include_clip_status_markers: false,
+            export_srt_subtitles: false,
         };
         let xml_on = export_fcpxml_v2(
             "Chapter Markers On",
@@ -2091,6 +2100,7 @@ mod tests {
             ducking_fallback_mode: DuckingFallbackMode::Keyframes,
             include_chapter_markers: false,
             include_clip_status_markers: true,
+            export_srt_subtitles: false,
         };
         let xml_on = export_fcpxml_v2(
             "Clip Status On",

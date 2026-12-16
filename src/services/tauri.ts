@@ -15,6 +15,8 @@ import type {
   ProjectFile,
   ProxyGenerationResult,
   TimelineSettings,
+  WhisperModelSize,
+  WhisperStatus,
 } from '@/types/project';
 
 export const JOB_PROGRESS_EVENT = 'job-progress';
@@ -326,6 +328,37 @@ export async function getAppInfoIpc(): Promise<AppInfo> {
     };
   }
   return invoke<AppInfo>('get_app_info');
+}
+
+export async function getWhisperStatusIpc(): Promise<WhisperStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      binaryAvailable: false,
+      binaryPath: null,
+      installedModels: [],
+      modelsDir: '',
+    };
+  }
+  return invoke<WhisperStatus>('get_whisper_status');
+}
+
+export async function downloadWhisperModelIpc(model: WhisperModelSize): Promise<WhisperStatus> {
+  assertTauriRuntime();
+  return invoke<WhisperStatus>('download_whisper_model', { model });
+}
+
+export async function transcribeClipsIpc(): Promise<ProjectFile> {
+  assertTauriRuntime();
+  return invoke<ProjectFile>('transcribe_clips');
+}
+
+export async function toggleTranscriptSegmentIpc(
+  clipId: string,
+  segmentId: number,
+  excluded: boolean,
+): Promise<void> {
+  assertTauriRuntime();
+  await invoke<void>('toggle_transcript_segment', { clipId, segmentId, excluded });
 }
 
 export async function listenJobProgress(

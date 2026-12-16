@@ -39,13 +39,15 @@ watch(
     const source = opts ?? createDefaultExportOptions();
     const sourceChapterMarkers = source.includeChapterMarkers ?? true;
     const sourceClipStatusMarkers = source.includeClipStatusMarkers ?? false;
+    const sourceExportSrtSubtitles = source.exportSrtSubtitles ?? false;
     if (
       exportOptions.includeJlCuts === source.includeJlCuts &&
       exportOptions.includeMusic === source.includeMusic &&
       exportOptions.includeDucking === source.includeDucking &&
       exportOptions.duckingFallbackMode === source.duckingFallbackMode &&
       (exportOptions.includeChapterMarkers ?? true) === sourceChapterMarkers &&
-      (exportOptions.includeClipStatusMarkers ?? false) === sourceClipStatusMarkers
+      (exportOptions.includeClipStatusMarkers ?? false) === sourceClipStatusMarkers &&
+      (exportOptions.exportSrtSubtitles ?? false) === sourceExportSrtSubtitles
     ) {
       return;
     }
@@ -55,6 +57,7 @@ watch(
     exportOptions.duckingFallbackMode = source.duckingFallbackMode;
     exportOptions.includeChapterMarkers = sourceChapterMarkers;
     exportOptions.includeClipStatusMarkers = sourceClipStatusMarkers;
+    exportOptions.exportSrtSubtitles = sourceExportSrtSubtitles;
   },
   { immediate: true },
 );
@@ -199,6 +202,9 @@ const normalizedClipCount = computed(
 );
 const jlCutCount = computed(() => exportRows.value.filter((row) => row.hasJlCut).length);
 const musicTrackCount = computed(() => store.project?.musicTracks.length ?? 0);
+const transcribedClipCount = computed(
+  () => store.project?.clips.filter((clip) => clip.transcript != null).length ?? 0,
+);
 
 const canGenerateCutPlan = computed(() => store.hasProject && !store.isBusy);
 const canExport = computed(() => store.hasProject && exportRows.value.length > 0 && !store.isBusy);
@@ -215,7 +221,9 @@ function hasUnsyncedExportOptions(): boolean {
     saved.includeDucking !== exportOptions.includeDucking ||
     saved.duckingFallbackMode !== exportOptions.duckingFallbackMode ||
     (saved.includeChapterMarkers ?? true) !== (exportOptions.includeChapterMarkers ?? true) ||
-    (saved.includeClipStatusMarkers ?? false) !== (exportOptions.includeClipStatusMarkers ?? false)
+    (saved.includeClipStatusMarkers ?? false) !==
+      (exportOptions.includeClipStatusMarkers ?? false) ||
+    (saved.exportSrtSubtitles ?? false) !== (exportOptions.exportSrtSubtitles ?? false)
   );
 }
 
@@ -230,6 +238,7 @@ async function handleExportOptionsChange(): Promise<void> {
     duckingFallbackMode: exportOptions.duckingFallbackMode,
     includeChapterMarkers: exportOptions.includeChapterMarkers ?? true,
     includeClipStatusMarkers: exportOptions.includeClipStatusMarkers ?? false,
+    exportSrtSubtitles: exportOptions.exportSrtSubtitles ?? false,
   });
 }
 
@@ -254,6 +263,7 @@ async function handleExportFcpxml(): Promise<void> {
         duckingFallbackMode: exportOptions.duckingFallbackMode,
         includeChapterMarkers: exportOptions.includeChapterMarkers ?? true,
         includeClipStatusMarkers: exportOptions.includeClipStatusMarkers ?? false,
+        exportSrtSubtitles: exportOptions.exportSrtSubtitles ?? false,
       });
       if (!saved) {
         return;
@@ -476,6 +486,17 @@ async function handleRevealExport(): Promise<void> {
                 @change="handleExportOptionsChange"
               />
             </label>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
+              <span class="text-sm">SRT-Untertitel exportieren (.srt neben FCPXML)</span>
+              <input
+                v-model="exportOptions.exportSrtSubtitles"
+                type="checkbox"
+                class="toggle toggle-accent"
+                :disabled="!store.hasProject || store.isBusy"
+                @change="handleExportOptionsChange"
+              />
+            </label>
           </div>
 
           <fieldset class="fieldset min-w-0 border-t border-base-content/10 pt-3">
@@ -557,21 +578,32 @@ async function handleRevealExport(): Promise<void> {
             </p>
           </div>
 
-          <div v-if="usingCutPlan" class="flex flex-wrap items-center gap-1.5">
-            <span class="badge badge-soft badge-info badge-sm tabular-nums">
-              Sprachschutz: {{ speechProtectedCount }}
-            </span>
-            <span class="badge badge-soft badge-warning badge-sm tabular-nums">
-              Klick entfernt: {{ endClickTrimmedCount }}
-            </span>
-            <span class="badge badge-soft badge-neutral badge-sm tabular-nums">
-              Pegel angepasst: {{ normalizedClipCount }}
-            </span>
-            <span class="badge badge-soft badge-primary badge-sm tabular-nums">
-              J/L-Cuts: {{ jlCutCount }}
-            </span>
-            <span class="badge badge-soft badge-secondary badge-sm tabular-nums">
-              Musiktracks: {{ musicTrackCount }}
+          <div
+            v-if="usingCutPlan || transcribedClipCount > 0"
+            class="flex flex-wrap items-center gap-1.5"
+          >
+            <template v-if="usingCutPlan">
+              <span class="badge badge-soft badge-info badge-sm tabular-nums">
+                Sprachschutz: {{ speechProtectedCount }}
+              </span>
+              <span class="badge badge-soft badge-warning badge-sm tabular-nums">
+                Klick entfernt: {{ endClickTrimmedCount }}
+              </span>
+              <span class="badge badge-soft badge-neutral badge-sm tabular-nums">
+                Pegel angepasst: {{ normalizedClipCount }}
+              </span>
+              <span class="badge badge-soft badge-primary badge-sm tabular-nums">
+                J/L-Cuts: {{ jlCutCount }}
+              </span>
+              <span class="badge badge-soft badge-secondary badge-sm tabular-nums">
+                Musiktracks: {{ musicTrackCount }}
+              </span>
+            </template>
+            <span
+              v-if="transcribedClipCount > 0"
+              class="badge badge-soft badge-accent badge-sm tabular-nums"
+            >
+              Transkripte: {{ transcribedClipCount }}
             </span>
           </div>
         </div>
