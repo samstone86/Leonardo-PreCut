@@ -255,13 +255,9 @@ pub fn transcribe_clip_with_whisper(
     };
     let expected_key = clip.cache_key();
 
-    if let Some(cached) = load_cached_transcript(
-        project_dir,
-        &clip.id,
-        &expected_key,
-        model,
-        normalized_lang,
-    ) {
+    if let Some(cached) =
+        load_cached_transcript(project_dir, &clip.id, &expected_key, model, normalized_lang)
+    {
         return Ok(cached);
     }
 
@@ -310,8 +306,8 @@ pub fn transcribe_clip_with_whisper(
         return Err(CutError::Cancelled);
     }
 
-    let raw_json = fs::read_to_string(&raw_json_path)
-        .map_err(|err| CutError::io(&raw_json_path, err))?;
+    let raw_json =
+        fs::read_to_string(&raw_json_path).map_err(|err| CutError::io(&raw_json_path, err))?;
     let transcript = parse_whisper_json(&raw_json, model)?;
 
     save_cached_transcript(
