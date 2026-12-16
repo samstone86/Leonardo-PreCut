@@ -586,6 +586,7 @@ button {
 }
 
 .demo-step-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -597,6 +598,7 @@ button {
   color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 600;
+  white-space: nowrap;
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease,
@@ -608,11 +610,20 @@ button {
   background: rgba(148, 184, 218, 0.08);
 }
 
-.demo-step-btn.is-active {
+.demo-step-btn[aria-selected='true'] {
   color: var(--teal);
   background: rgba(28, 196, 191, 0.13);
   border-color: rgba(28, 196, 191, 0.42);
   box-shadow: inset 0 0 18px rgba(28, 196, 191, 0.12);
+}
+
+/* WCAG 1.4.1 & Forced Colors Mode: non-color underline indicator on active tab */
+.demo-step-btn[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 0;
+  border-block-end: 3px solid currentColor;
+  border-radius: 999px;
 }
 
 .step-num {
@@ -1255,11 +1266,147 @@ button {
   box-shadow: 0 0 8px var(--gold);
 }
 
+/* Simulator Step 2: Whisper Transcript & Filler Removal Pill */
+.sim-whisper-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(10, 15, 26, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.sim-whisper-quote {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.sim-whisper-filler {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-inline: 2px;
+  border-radius: 6px;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Simulator Step 5: ST1 SRT Subtitle Track */
+.sim-resolve-seg-srt {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.34), rgba(28, 196, 191, 0.32));
+  border: 1px dashed rgba(56, 189, 248, 0.65);
+}
+
+/* Below-the-fold rendering performance (Modern Web Guidance) */
+.features-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 920px;
+}
+
+.resolve-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 560px;
+}
+
+.download-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 480px;
+}
+
 /* Bento Features Grid */
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+}
+
+/* Featured V3 Whisper Highlight Card (Container Query driven) */
+.bento-card-featured {
+  grid-column: 1 / -1;
+  container-type: inline-size;
+  gap: 20px;
+  padding: 28px;
+  border-color: rgba(56, 189, 248, 0.34);
+  background:
+    radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.12), transparent 46%),
+    radial-gradient(circle at 8% 90%, rgba(28, 196, 191, 0.1), transparent 42%), var(--glass-strong);
+}
+
+.bento-featured-header {
+  display: grid;
+  gap: 12px;
+}
+
+.bento-featured-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bento-tag-accent {
+  display: inline-block;
+  margin-bottom: 6px;
+  color: var(--cyan);
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+.bento-featured-title {
+  font-size: 1.25rem;
+}
+
+.bento-featured-lead {
+  max-width: 72ch;
+}
+
+.bento-featured-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.bento-featured-item {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(10, 15, 26, 0.56);
+  border: 1px solid var(--border-glass);
+  display: grid;
+  gap: 6px;
+}
+
+.bento-featured-item strong {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.bento-featured-item p {
+  margin: 0;
+  font-size: 0.89rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+@container (min-width: 700px) {
+  .bento-featured-header {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+  }
+
+  .bento-featured-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .bento-card {
@@ -1624,6 +1771,10 @@ button {
     animation: simExportPulse 1.8s ease-in-out infinite;
   }
 
+  .sim-whisper-strip {
+    animation: simCardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+  }
+
   @keyframes simCardEnter {
     from {
       opacity: 0;
@@ -1730,11 +1881,21 @@ button {
   }
 
   .demo-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+    gap: 8px;
+    padding: 12px 14px;
   }
 
-  .demo-step-btn:last-child {
-    grid-column: span 2;
+  .demo-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .demo-step-btn {
+    flex: none;
+    scroll-snap-align: start;
   }
 
   .demo-stage {
@@ -1767,7 +1928,12 @@ button {
 }
 
 @media (max-width: 520px) {
-  .header-actions .btn-glass span {
+  .header-actions {
+    gap: 6px;
+  }
+
+  .header-actions .btn-glass span,
+  .header-actions .btn-primary {
     display: none;
   }
 

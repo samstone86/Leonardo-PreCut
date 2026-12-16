@@ -7,13 +7,13 @@
     <title>Leonardo PreCut — Automatischer Reisevideo-Rohschnitt für DaVinci Resolve</title>
     <meta
       name="description"
-      content="Open-Source Desktop-App für Windows &amp; macOS: Reiseclips 100 % lokal analysieren, Kameras synchronisieren, J/L-Cuts &amp; Musik-Ducking anlegen und framegenau als FCPXML 1.9 an DaVinci Resolve 21 Free übergeben."
+      content="Open-Source Desktop-App für Windows &amp; macOS: Reiseclips 100 % lokal analysieren, per whisper.cpp transkribieren &amp; Füllwörter entfernen, Kameras synchronisieren, J/L-Cuts &amp; Musik-Ducking anlegen und framegenau als FCPXML 1.9 + SRT an DaVinci Resolve 21 Free übergeben."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Leonardo PreCut — Studio-Rohschnitt für DaVinci Resolve" />
     <meta
       property="og:description"
-      content="100 % lokal, Open Source, kein Abo. Multi-Kamera-Sync, Qualitätsanalyse, Beat-Sync, Musik-Ducking und FCPXML-1.9-Export."
+      content="100 % lokal, Open Source, kein Abo. Multi-Kamera-Sync, Qualitätsanalyse, lokale Whisper-Transkription, Füllwort-Cut, Beat-Sync, Musik-Ducking und FCPXML-1.9- + SRT-Export."
     />
     <link rel="icon" type="image/png" href="./assets/logo.png" />
     <link rel="stylesheet" href="./styles.css" />
@@ -121,8 +121,9 @@
 
           <p class="hero-lead" data-i18n="hero.lead">
             Leonardo PreCut analysiert Drohnen-, Actioncam- und Smartphone-Clips komplett lokal auf
-            deinem Rechner, korrigiert Kamera-Zeitversätze, setzt J/L-Cuts sowie Musik-Ducking und
-            übergibt eine saubere FCPXML-1.9-Timeline an DaVinci Resolve 21 Free.
+            deinem Rechner, transkribiert Sprache offline per whisper.cpp inkl. Füllwort-Entfernung,
+            korrigiert Kamera-Zeitversätze, setzt J/L-Cuts sowie Musik-Ducking und übergibt eine
+            saubere FCPXML-1.9-Timeline samt SRT-Untertiteln an DaVinci Resolve 21 Free.
           </p>
 
           <div class="hero-actions">
@@ -182,6 +183,10 @@
               <span class="pill-dot pill-dot-teal" aria-hidden="true"></span>
               <span data-i18n="hero.trust4">Kein Abo</span>
             </li>
+            <li class="trust-pill">
+              <span class="pill-dot pill-dot-cyan" aria-hidden="true"></span>
+              <span data-i18n="hero.trust5">Whisper.cpp Offline-KI</span>
+            </li>
           </ul>
         </div>
       </section>
@@ -212,7 +217,9 @@
               </div>
 
               <div class="window-controls">
-                <span class="window-badge" data-i18n="demo.windowBadge">FCPXML 1.9 · 4K</span>
+                <span class="window-badge" data-i18n="demo.windowBadge">
+                  FCPXML 1.9 · SRT · 4K
+                </span>
                 <button
                   id="demo-play-toggle"
                   type="button"
@@ -233,7 +240,6 @@
                   class="demo-step-btn is-active"
                   data-step="0"
                   aria-selected="true"
-                  aria-controls="demo-stage"
                 >
                   <span class="step-num">01</span>
                   <span data-i18n="demo.tab0">Import</span>
@@ -245,11 +251,10 @@
                   class="demo-step-btn"
                   data-step="1"
                   aria-selected="false"
-                  aria-controls="demo-stage"
                   tabindex="-1"
                 >
                   <span class="step-num">02</span>
-                  <span data-i18n="demo.tab1">Analyse</span>
+                  <span data-i18n="demo.tab1">Analyse &amp; Whisper</span>
                 </button>
                 <button
                   id="demo-tab-2"
@@ -258,7 +263,6 @@
                   class="demo-step-btn"
                   data-step="2"
                   aria-selected="false"
-                  aria-controls="demo-stage"
                   tabindex="-1"
                 >
                   <span class="step-num">03</span>
@@ -271,7 +275,6 @@
                   class="demo-step-btn"
                   data-step="3"
                   aria-selected="false"
-                  aria-controls="demo-stage"
                   tabindex="-1"
                 >
                   <span class="step-num">04</span>
@@ -284,7 +287,6 @@
                   class="demo-step-btn"
                   data-step="4"
                   aria-selected="false"
-                  aria-controls="demo-stage"
                   tabindex="-1"
                 >
                   <span class="step-num">05</span>
@@ -496,12 +498,76 @@
                 <span class="bento-tag" data-i18n="features.f6.tag">FCPXML 1.9</span>
               </div>
               <h3 class="bento-title" data-i18n="features.f6.title">
-                Framegenauer FCPXML-1.9-Export
+                Framegenauer FCPXML-1.9- &amp; SRT-Export
               </h3>
               <p class="bento-desc" data-i18n="features.f6.desc">
                 Exportiert eine normgerechte FCPXML-1.9-Timeline direkt für DaVinci Resolve 21 Free
-                — inklusive Kapitel-Markern, J/L-Cuts und flexiblen Ducking-Fallback-Modi.
+                — inklusive Kapitel-Markern, J/L-Cuts, Ducking-Fallbacks und synchronisierter
+                .srt-Untertitelspur.
               </p>
+            </article>
+
+            <article class="bento-card bento-card-featured glass-panel-strong">
+              <header class="bento-featured-header">
+                <div class="bento-featured-title-row">
+                  <div class="bento-icon icon-cyan" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="22" />
+                    </svg>
+                  </div>
+                  <div>
+                    <span class="bento-tag bento-tag-accent" data-i18n="features.v3.tag">
+                      Neu in V3 · whisper.cpp
+                    </span>
+                    <h3 class="bento-title bento-featured-title" data-i18n="features.v3.title">
+                      Lokale Whisper-KI, Text-Schnitt &amp; Untertitel
+                    </h3>
+                  </div>
+                </div>
+                <p class="bento-desc bento-featured-lead" data-i18n="features.v3.desc">
+                  Vollständig offline auf deinem Rechner mit On-Demand-GGML-Modellen (tiny, base,
+                  small) — ohne Cloud-Upload, ohne API-Schlüssel und ohne laufende Kosten.
+                </p>
+              </header>
+
+              <ul class="bento-featured-list">
+                <li class="bento-featured-item">
+                  <strong data-i18n="features.v3.p1.title">
+                    Füllwörter &amp; Pausen entfernen (DE/EN)
+                  </strong>
+                  <p data-i18n="features.v3.p1.desc">
+                    Erkennt „äh“, „ähm“, „quasi“, „um“, „uh“ sowie lange Sprechpausen und trimmt sie
+                    automatisch am Clip-Anfang und -Ende weg.
+                  </p>
+                </li>
+                <li class="bento-featured-item">
+                  <strong data-i18n="features.v3.p2.title">
+                    Volltext-Suche &amp; Satz-Culling
+                  </strong>
+                  <p data-i18n="features.v3.p2.desc">
+                    Durchsuche alle Clips nach gesprochenen Begriffen und schließe versprochene
+                    Sätze per Klick direkt in der Sichten-Ansicht aus.
+                  </p>
+                </li>
+                <li class="bento-featured-item">
+                  <strong data-i18n="features.v3.p3.title">
+                    Timeline-synchroner .srt-Export
+                  </strong>
+                  <p data-i18n="features.v3.p3.desc">
+                    Erzeugt auf Wunsch direkt eine fertige .srt-Untertiteldatei passend zum
+                    geschnittenen FCPXML-Timing für DaVinci Resolve 21.
+                  </p>
+                </li>
+              </ul>
             </article>
           </div>
         </div>
@@ -574,7 +640,7 @@
                 </div>
                 <div class="spec-row">
                   <dt data-i18n="resolve.spec2.label">Spur-Layout</dt>
-                  <dd data-i18n="resolve.spec2.value">V1 Video · A1 Dialog · A2 Musik</dd>
+                  <dd data-i18n="resolve.spec2.value">V1 Video · A1 Dialog · A2 Musik · ST1 SRT</dd>
                 </div>
                 <div class="spec-row">
                   <dt data-i18n="resolve.spec3.label">Ducking-Modi</dt>
@@ -583,8 +649,12 @@
                   </dd>
                 </div>
                 <div class="spec-row">
-                  <dt data-i18n="resolve.spec4.label">Video-Engine</dt>
-                  <dd data-i18n="resolve.spec4.value">LGPL-FFmpeg Sidecar (lokal)</dd>
+                  <dt data-i18n="resolve.spec4.label">Lokale Engines</dt>
+                  <dd data-i18n="resolve.spec4.value">LGPL-FFmpeg + whisper.cpp (offline)</dd>
+                </div>
+                <div class="spec-row">
+                  <dt data-i18n="resolve.spec5.label">Untertitel</dt>
+                  <dd data-i18n="resolve.spec5.value">Synchronisierte .srt-Datei (Whisper)</dd>
                 </div>
               </dl>
 
@@ -683,7 +753,7 @@
                 <span data-i18n="download.githubCta">Quellcode &amp; Star auf GitHub</span>
               </a>
               <p class="download-note" data-i18n="download.note">
-                MIT-Lizenz · Gebaut mit Tauri 2, Rust, Vue 3 und LGPL-FFmpeg.
+                MIT-Lizenz · Gebaut mit Tauri 2, Rust, Vue 3, LGPL-FFmpeg &amp; whisper.cpp.
               </p>
             </div>
           </div>
@@ -712,7 +782,7 @@
         </div>
 
         <p class="footer-license" data-i18n="footer.license">
-          Open Source unter MIT-Lizenz · Medienverarbeitung via LGPL-FFmpeg.
+          Open Source unter MIT-Lizenz · Medienverarbeitung via LGPL-FFmpeg &amp; whisper.cpp.
         </p>
 
         <nav class="footer-links" aria-label="Projekt-Links">

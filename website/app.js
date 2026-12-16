@@ -25,25 +25,26 @@
       'hero.titleLine1': 'Vom Urlaubs-Chaos zum',
       'hero.titleAccent': 'DaVinci-Resolve-Rohschnitt in Minuten.',
       'hero.lead':
-        'Leonardo PreCut analysiert Drohnen-, Actioncam- und Smartphone-Clips komplett lokal auf deinem Rechner, korrigiert Kamera-Zeitversätze, setzt J/L-Cuts sowie Musik-Ducking und übergibt eine saubere FCPXML-1.9-Timeline an DaVinci Resolve 21 Free.',
+        'Leonardo PreCut analysiert Drohnen-, Actioncam- und Smartphone-Clips komplett lokal auf deinem Rechner, transkribiert Sprache offline per whisper.cpp inkl. Füllwort-Entfernung, korrigiert Kamera-Zeitversätze, setzt J/L-Cuts sowie Musik-Ducking und übergibt eine saubere FCPXML-1.9-Timeline samt SRT-Untertiteln an DaVinci Resolve 21 Free.',
       'hero.ctaDownload': 'Download für Windows & macOS',
       'hero.ctaGithub': 'Auf GitHub ansehen',
       'hero.trust1': '100 % Lokal & Offline',
       'hero.trust2': 'DaVinci Resolve 21 Free',
       'hero.trust3': 'MIT + LGPL-FFmpeg',
       'hero.trust4': 'Kein Abo',
+      'hero.trust5': 'Whisper.cpp Offline-KI',
       'demo.eyebrow': 'Live Workflow Studio Preview',
       'demo.title': '5 Schritte vom Rohmaterial zur fertigen Resolve-Timeline',
       'demo.subtitle':
         'Klicke dich durch den interaktiven Ablauf oder beobachte, wie Leonardo PreCut deine Clips automatisch prüft, synchronisiert und schneidet.',
       'demo.windowTitle': 'Leonardo PreCut — Studio Preview',
-      'demo.windowBadge': 'FCPXML 1.9 · 4K',
+      'demo.windowBadge': 'FCPXML 1.9 · SRT · 4K',
       'demo.play': 'Abspielen',
       'demo.pause': 'Pause',
       'demo.playAria': 'Automatischen Ablauf abspielen',
       'demo.pauseAria': 'Automatischen Ablauf pausieren',
       'demo.tab0': 'Import',
-      'demo.tab1': 'Analyse',
+      'demo.tab1': 'Analyse & Whisper',
       'demo.tab2': 'Kamera-Sync',
       'demo.tab3': 'Timeline & Audio',
       'demo.tab4': 'Resolve Export',
@@ -52,13 +53,13 @@
       'demo.step0.caption':
         '1. Import: Rohmaterial von Drohne, Smartphone, Actioncam und Kamera landet direkt im lokalen Medienpool — ganz ohne Cloud-Upload.',
       'demo.step1.caption':
-        '2. Analyse & Aussortierung: Schärfe, Verwacklung, Belichtung und Sprache werden lokal bewertet. Verwackelte Clips werden aussortiert, Top-Takes als Favorit markiert.',
+        '2. Analyse & Whisper: Schärfe, Verwacklung, Belichtung und Sprache werden lokal bewertet. whisper.cpp transkribiert O-Ton offline und schneidet Füllwörter („ähm“) sowie Pausen weg.',
       'demo.step2.caption':
         '3. Kamera-Zeitversatz (Sync): Abweichende UTC- oder Zeitzonen-Uhren (z. B. Drohne −2h) werden automatisch erkannt und chronologisch exakt ausgerichtet.',
       'demo.step3.caption':
         '4. Timeline, J/L-Cuts, Beats & Ducking: Automatische J/L-Audio-Überhänge, Beat-Sync-Einrasten und weiche −18 dB Musik-Ducking-Rampen unter jeder Sprachpassage.',
       'demo.step4.caption':
-        '5. FCPXML 1.9 → DaVinci Resolve 21: Framegenauer Export mit Originaldateien, J/L-Cuts, Ducking-Kurven und Kapitel-Markern — 0 Sekunden Neukodierung.',
+        '5. FCPXML 1.9 + SRT → DaVinci Resolve 21: Framegenauer Export mit Originaldateien, J/L-Cuts, Ducking-Kurven, Kapitel-Markern und synchronisierten .srt-Untertiteln — 0 Sekunden Neukodierung.',
       'features.eyebrow': 'Studio-Funktionen',
       'features.title': 'Gebaut für echte Multi-Kamera-Reiseprojekte',
       'features.subtitle':
@@ -84,9 +85,22 @@
       'features.f5.desc':
         'Flüssiges Arbeiten selbst mit 300+ Clips dank Canvas-Rendering, Hardware-Proxys, J/K/L-Shuttle, präzisem Trimmen und vollständigem Undo/Redo.',
       'features.f6.tag': 'FCPXML 1.9',
-      'features.f6.title': 'Framegenauer FCPXML-1.9-Export',
+      'features.f6.title': 'Framegenauer FCPXML-1.9- & SRT-Export',
       'features.f6.desc':
-        'Exportiert eine normgerechte FCPXML-1.9-Timeline direkt für DaVinci Resolve 21 Free — inklusive Kapitel-Markern, J/L-Cuts und flexiblen Ducking-Fallback-Modi.',
+        'Exportiert eine normgerechte FCPXML-1.9-Timeline direkt für DaVinci Resolve 21 Free — inklusive Kapitel-Markern, J/L-Cuts, Ducking-Fallbacks und synchronisierter .srt-Untertitelspur.',
+      'features.v3.tag': 'Neu in V3 · whisper.cpp',
+      'features.v3.title': 'Lokale Whisper-KI, Text-Schnitt & Untertitel',
+      'features.v3.desc':
+        'Vollständig offline auf deinem Rechner mit On-Demand-GGML-Modellen (tiny, base, small) — ohne Cloud-Upload, ohne API-Schlüssel und ohne laufende Kosten.',
+      'features.v3.p1.title': 'Füllwörter & Pausen entfernen (DE/EN)',
+      'features.v3.p1.desc':
+        'Erkennt „äh“, „ähm“, „quasi“, „um“, „uh“ sowie lange Sprechpausen und trimmt sie automatisch am Clip-Anfang und -Ende weg.',
+      'features.v3.p2.title': 'Volltext-Suche & Satz-Culling',
+      'features.v3.p2.desc':
+        'Durchsuche alle Clips nach gesprochenen Begriffen und schließe versprochene Sätze per Klick direkt in der Sichten-Ansicht aus.',
+      'features.v3.p3.title': 'Timeline-synchroner .srt-Export',
+      'features.v3.p3.desc':
+        'Erzeugt auf Wunsch direkt eine fertige .srt-Untertiteldatei passend zum geschnittenen FCPXML-Timing für DaVinci Resolve 21.',
       'resolve.eyebrow': 'Nahtlose Übergabe · DaVinci Resolve 21 Free',
       'resolve.title': 'Direkt weiterarbeiten — ohne Neukodierung, ohne Qualitätsverlust',
       'resolve.lead':
@@ -105,11 +119,13 @@
       'resolve.spec1.label': 'Austauschformat',
       'resolve.spec1.value': 'FCPXML 1.9 (framegenau)',
       'resolve.spec2.label': 'Spur-Layout',
-      'resolve.spec2.value': 'V1 Video · A1 Dialog · A2 Musik',
+      'resolve.spec2.value': 'V1 Video · A1 Dialog · A2 Musik · ST1 SRT',
       'resolve.spec3.label': 'Ducking-Modi',
       'resolve.spec3.value': 'Keyframes / Segmente + Marker / Nur Marker',
-      'resolve.spec4.label': 'Video-Engine',
-      'resolve.spec4.value': 'LGPL-FFmpeg Sidecar (lokal)',
+      'resolve.spec4.label': 'Lokale Engines',
+      'resolve.spec4.value': 'LGPL-FFmpeg + whisper.cpp (offline)',
+      'resolve.spec5.label': 'Untertitel',
+      'resolve.spec5.value': 'Synchronisierte .srt-Datei (Whisper)',
       'resolve.specNote': 'Kompatibel mit DaVinci Resolve 21 Free & Studio auf Windows und macOS.',
       'download.eyebrow': 'Kostenlos & Open Source',
       'download.title': 'Hol dir Leonardo PreCut für deinen Rechner',
@@ -122,9 +138,10 @@
       'download.macIntel.label': 'macOS Intel',
       'download.macIntel.sub': 'x86_64 (DMG)',
       'download.githubCta': 'Quellcode & Star auf GitHub',
-      'download.note': 'MIT-Lizenz · Gebaut mit Tauri 2, Rust, Vue 3 und LGPL-FFmpeg.',
+      'download.note': 'MIT-Lizenz · Gebaut mit Tauri 2, Rust, Vue 3, LGPL-FFmpeg & whisper.cpp.',
       'footer.tagline': 'Lokaler Reisevideo-Rohschnitt für DaVinci Resolve 21.',
-      'footer.license': 'Open Source unter MIT-Lizenz · Medienverarbeitung via LGPL-FFmpeg.',
+      'footer.license':
+        'Open Source unter MIT-Lizenz · Medienverarbeitung via LGPL-FFmpeg & whisper.cpp.',
       'footer.repo': 'GitHub Repository',
       'footer.releases': 'Releases',
       'footer.issues': 'Issues & Feedback',
@@ -139,12 +156,16 @@
       'sim.import.cam3Role': 'Handgeführt',
       'sim.import.cam4Tag': 'Sprache · 4K 25fps',
       'sim.import.cam4Role': 'O-Ton',
-      'sim.analyze.header': 'Lokale Bild- & Tonanalyse',
-      'sim.analyze.badge': 'FFmpeg + Audio-VAD',
+      'sim.analyze.header': 'Lokale Bild-, Ton- & Whisper-Analyse',
+      'sim.analyze.badge': 'FFmpeg + VAD + whisper.cpp',
       'sim.analyze.s1Status': 'Scharf · Stabil',
       'sim.analyze.s2Status': 'Gut belichtet',
       'sim.analyze.s3Status': 'Verwackelt / Aussortiert',
       'sim.analyze.s4Status': 'Favorit + Sprache',
+      'sim.analyze.whisperPrefix': '„Wir stehen hier am Gipfel,',
+      'sim.analyze.whisperFiller': 'ähm',
+      'sim.analyze.whisperSuffix': 'und der Ausblick ist unglaublich.“',
+      'sim.analyze.whisperBadge': 'Whisper · Füllwort entfernt',
       'sim.sync.header': 'Multi-Kamera-Zeitversatz',
       'sim.sync.badge': 'Vorschlag: +02:00:00 erkannt',
       'sim.sync.beforeLabel': 'DJI Mini 4 · −02:00:00 UTC',
@@ -161,20 +182,21 @@
       'sim.timeline.jlBadge': 'J/L-Cut',
       'sim.timeline.speech': 'Sprache (O-Ton)',
       'sim.timeline.duckLabel': '−18 dB Ducking',
-      'sim.export.header': 'FCPXML 1.9 → DaVinci Resolve 21',
+      'sim.export.header': 'FCPXML 1.9 + SRT → DaVinci Resolve 21',
       'sim.export.badge': '0s Neukodierung · Originaldateien',
       'sim.export.leftTitle': 'Leonardo PreCut Export',
       'sim.export.opt1': 'J/L-Cuts & Überhänge',
       'sim.export.opt2': 'Musik & −18 dB Ducking',
       'sim.export.opt3': 'Kapitel-Marker',
-      'sim.export.opt4': 'Resolve-Fallback aktiv',
+      'sim.export.opt4': 'SRT-Untertitel (.srt)',
       'sim.export.rightTitle': 'DaVinci Resolve 21 Timeline',
       'sim.export.v1': 'V1',
       'sim.export.a1': 'A1 Dialog',
       'sim.export.a2': 'A2 Musik',
+      'sim.export.st1': 'ST1 SRT',
       'sim.export.markerChapter': 'Kapitel 01',
       'sim.export.markerDuck': 'Ducking −18 dB',
-      'sim.export.footerNote': 'FCPXML 1.9 · Lossless · Originaldateien direkt verknüpft',
+      'sim.export.footerNote': 'FCPXML 1.9 + .srt · Lossless · Originaldateien direkt verknüpft',
     },
     en: {
       pageTitle: 'Leonardo PreCut — Automatic Travel Video Rough Cut for DaVinci Resolve',
@@ -189,25 +211,26 @@
       'hero.titleLine1': 'From holiday footage chaos to a',
       'hero.titleAccent': 'DaVinci Resolve rough cut in minutes.',
       'hero.lead':
-        'Leonardo PreCut analyzes drone, action cam, and smartphone clips 100% locally on your machine, fixes camera clock offsets, builds J/L-cuts with music ducking, and hands off a clean FCPXML 1.9 timeline to DaVinci Resolve 21 Free.',
+        'Leonardo PreCut analyzes drone, action cam, and smartphone clips 100% locally on your machine, transcribes speech offline with whisper.cpp including filler-word removal, fixes camera clock offsets, builds J/L-cuts with music ducking, and hands off a clean FCPXML 1.9 timeline plus SRT subtitles to DaVinci Resolve 21 Free.',
       'hero.ctaDownload': 'Download for Windows & macOS',
       'hero.ctaGithub': 'View on GitHub',
       'hero.trust1': '100% Local & Offline',
       'hero.trust2': 'DaVinci Resolve 21 Free',
       'hero.trust3': 'MIT + LGPL-FFmpeg',
       'hero.trust4': 'No Subscription',
+      'hero.trust5': 'Whisper.cpp Offline AI',
       'demo.eyebrow': 'Live Workflow Studio Preview',
       'demo.title': '5 steps from raw footage to a ready Resolve timeline',
       'demo.subtitle':
         'Click through the interactive workflow or watch how Leonardo PreCut scores, syncs, and assembles your clips automatically.',
       'demo.windowTitle': 'Leonardo PreCut — Studio Preview',
-      'demo.windowBadge': 'FCPXML 1.9 · 4K',
+      'demo.windowBadge': 'FCPXML 1.9 · SRT · 4K',
       'demo.play': 'Play',
       'demo.pause': 'Pause',
       'demo.playAria': 'Play automatic workflow preview',
       'demo.pauseAria': 'Pause automatic workflow preview',
       'demo.tab0': 'Import',
-      'demo.tab1': 'Analyze',
+      'demo.tab1': 'Analyze & Whisper',
       'demo.tab2': 'Camera Sync',
       'demo.tab3': 'Timeline & Audio',
       'demo.tab4': 'Resolve Export',
@@ -216,13 +239,13 @@
       'demo.step0.caption':
         '1. Import: Footage from drone, phone, action cam, and mirrorless camera drops straight into your local media pool — zero cloud uploads.',
       'demo.step1.caption':
-        '2. Analysis & Culling: Sharpness, camera shake, exposure, and speech are scored locally. Shaky clips are culled while top takes glow as favorites.',
+        '2. Analysis & Whisper: Sharpness, camera shake, exposure, and speech are scored locally. whisper.cpp transcribes dialogue offline and trims filler words ("um") and pauses.',
       'demo.step2.caption':
         '3. Camera Clock Sync: Mismatched UTC or timezone clocks (e.g. Drone −2h) are detected automatically and aligned to the exact timeline.',
       'demo.step3.caption':
         '4. Timeline, J/L-Cuts, Beats & Ducking: Automatic J/L audio overhangs, beat-grid snapping, and smooth −18 dB music ducking curves under speech.',
       'demo.step4.caption':
-        '5. FCPXML 1.9 → DaVinci Resolve 21: Frame-accurate handoff with original media, J/L-cuts, ducking curves, and chapter markers — 0 seconds re-encoding.',
+        '5. FCPXML 1.9 + SRT → DaVinci Resolve 21: Frame-accurate handoff with original media, J/L-cuts, ducking curves, chapter markers, and synced .srt subtitles — 0 seconds re-encoding.',
       'features.eyebrow': 'Studio Capabilities',
       'features.title': 'Built for real multi-camera travel projects',
       'features.subtitle':
@@ -248,9 +271,22 @@
       'features.f5.desc':
         'Fluid editing even with 300+ clips thanks to canvas rendering, hardware proxies, J/K/L shuttle controls, frame trimming, and full Undo/Redo.',
       'features.f6.tag': 'FCPXML 1.9',
-      'features.f6.title': 'Frame-Accurate FCPXML 1.9 Export',
+      'features.f6.title': 'Frame-Accurate FCPXML 1.9 & SRT Export',
       'features.f6.desc':
-        'Exports a spec-compliant FCPXML 1.9 timeline straight into DaVinci Resolve 21 Free — complete with chapter markers, J/L-cuts, and flexible ducking fallbacks.',
+        'Exports a spec-compliant FCPXML 1.9 timeline straight into DaVinci Resolve 21 Free — complete with chapter markers, J/L-cuts, ducking fallbacks, and synced .srt subtitles.',
+      'features.v3.tag': 'New in V3 · whisper.cpp',
+      'features.v3.title': 'Local Whisper AI, Text Editing & Subtitles',
+      'features.v3.desc':
+        'Runs 100% offline on your machine with on-demand GGML models (tiny, base, small) — zero cloud uploads, no API keys, and no recurring fees.',
+      'features.v3.p1.title': 'Filler-Word & Pause Removal (DE/EN)',
+      'features.v3.p1.desc':
+        'Detects "um", "uh", "like", "äh", "ähm", and long speaking pauses, automatically trimming them from clip starts and ends.',
+      'features.v3.p2.title': 'Full-Text Search & Sentence Culling',
+      'features.v3.p2.desc':
+        'Search across all clips by spoken words and exclude stumbled sentences with one click directly in the Review view.',
+      'features.v3.p3.title': 'Timeline-Synced .srt Export',
+      'features.v3.p3.desc':
+        'Optionally writes a companion .srt subtitle track matched to your exact cut FCPXML timing for DaVinci Resolve 21.',
       'resolve.eyebrow': 'Seamless Handoff · DaVinci Resolve 21 Free',
       'resolve.title': 'Keep editing right away — zero re-encoding, zero quality loss',
       'resolve.lead':
@@ -269,11 +305,13 @@
       'resolve.spec1.label': 'Interchange Format',
       'resolve.spec1.value': 'FCPXML 1.9 (frame-accurate)',
       'resolve.spec2.label': 'Track Layout',
-      'resolve.spec2.value': 'V1 Video · A1 Dialogue · A2 Music',
+      'resolve.spec2.value': 'V1 Video · A1 Dialogue · A2 Music · ST1 SRT',
       'resolve.spec3.label': 'Ducking Modes',
       'resolve.spec3.value': 'Keyframes / Segments + Markers / Markers Only',
-      'resolve.spec4.label': 'Media Engine',
-      'resolve.spec4.value': 'LGPL-FFmpeg Sidecar (local)',
+      'resolve.spec4.label': 'Local Engines',
+      'resolve.spec4.value': 'LGPL-FFmpeg + whisper.cpp (offline)',
+      'resolve.spec5.label': 'Subtitles',
+      'resolve.spec5.value': 'Synced .srt Subtitle File (Whisper)',
       'resolve.specNote': 'Compatible with DaVinci Resolve 21 Free & Studio on Windows and macOS.',
       'download.eyebrow': 'Free & Open Source',
       'download.title': 'Get Leonardo PreCut for your machine',
@@ -286,9 +324,10 @@
       'download.macIntel.label': 'macOS Intel',
       'download.macIntel.sub': 'x86_64 (DMG)',
       'download.githubCta': 'Source Code & Star on GitHub',
-      'download.note': 'MIT License · Built with Tauri 2, Rust, Vue 3, and LGPL-FFmpeg.',
+      'download.note': 'MIT License · Built with Tauri 2, Rust, Vue 3, LGPL-FFmpeg & whisper.cpp.',
       'footer.tagline': 'Local travel video rough cut for DaVinci Resolve 21.',
-      'footer.license': 'Open Source under MIT License · Media processing via LGPL-FFmpeg.',
+      'footer.license':
+        'Open Source under MIT License · Media processing via LGPL-FFmpeg & whisper.cpp.',
       'footer.repo': 'GitHub Repository',
       'footer.releases': 'Releases',
       'footer.issues': 'Issues & Feedback',
@@ -303,12 +342,16 @@
       'sim.import.cam3Role': 'Handheld',
       'sim.import.cam4Tag': 'Speech · 4K 25fps',
       'sim.import.cam4Role': 'Dialogue',
-      'sim.analyze.header': 'Local Visual & Audio Analysis',
-      'sim.analyze.badge': 'FFmpeg + Audio VAD',
+      'sim.analyze.header': 'Local Visual, Audio & Whisper Analysis',
+      'sim.analyze.badge': 'FFmpeg + VAD + whisper.cpp',
       'sim.analyze.s1Status': 'Sharp · Stable',
       'sim.analyze.s2Status': 'Well Exposed',
       'sim.analyze.s3Status': 'Shaky / Culled',
       'sim.analyze.s4Status': 'Favorite + Speech',
+      'sim.analyze.whisperPrefix': '“We are standing at the ridge,',
+      'sim.analyze.whisperFiller': 'um',
+      'sim.analyze.whisperSuffix': 'and the view is unbelievable.”',
+      'sim.analyze.whisperBadge': 'Whisper · Filler removed',
       'sim.sync.header': 'Multi-Camera Time Offset',
       'sim.sync.badge': 'Suggested: +02:00:00 detected',
       'sim.sync.beforeLabel': 'DJI Mini 4 · −02:00:00 UTC',
@@ -325,20 +368,21 @@
       'sim.timeline.jlBadge': 'J/L-Cut',
       'sim.timeline.speech': 'Speech (Dialogue)',
       'sim.timeline.duckLabel': '−18 dB Ducking',
-      'sim.export.header': 'FCPXML 1.9 → DaVinci Resolve 21',
+      'sim.export.header': 'FCPXML 1.9 + SRT → DaVinci Resolve 21',
       'sim.export.badge': '0s Re-encode · Original Files',
       'sim.export.leftTitle': 'Leonardo PreCut Export',
       'sim.export.opt1': 'J/L-Cuts & Overhangs',
       'sim.export.opt2': 'Music & −18 dB Ducking',
       'sim.export.opt3': 'Chapter Markers',
-      'sim.export.opt4': 'Resolve Fallback Ready',
+      'sim.export.opt4': 'SRT Subtitles (.srt)',
       'sim.export.rightTitle': 'DaVinci Resolve 21 Timeline',
       'sim.export.v1': 'V1',
       'sim.export.a1': 'A1 Dialogue',
       'sim.export.a2': 'A2 Music',
+      'sim.export.st1': 'ST1 SRT',
       'sim.export.markerChapter': 'Chapter 01',
       'sim.export.markerDuck': 'Ducking −18 dB',
-      'sim.export.footerNote': 'FCPXML 1.9 · Lossless · Original Media Linked',
+      'sim.export.footerNote': 'FCPXML 1.9 + .srt · Lossless · Original Media Linked',
     },
   };
 
@@ -649,6 +693,19 @@
 
     scanWrap.append(grid);
     wrap.append(scanWrap);
+
+    const whisperStrip = el('div', 'sim-whisper-strip');
+    const quote = el('p', 'sim-whisper-quote');
+    quote.append(
+      `${t('sim.analyze.whisperPrefix')} `,
+      el('span', 'sim-whisper-filler', t('sim.analyze.whisperFiller')),
+      ` ${t('sim.analyze.whisperSuffix')}`,
+    );
+    whisperStrip.append(
+      quote,
+      el('span', 'sim-badge sim-badge-cyan', t('sim.analyze.whisperBadge')),
+    );
+    wrap.append(whisperStrip);
     return wrap;
   }
 
@@ -911,7 +968,18 @@
     rA2Bar.append(a2Seg, mDuck1, mDuck2);
     rA2.append(rA2Bar);
 
-    tracks.append(rV1, rA1, rA2);
+    // ST1 SRT Subtitle track
+    const rSt1 = el('div', 'sim-resolve-row');
+    rSt1.append(el('span', '', t('sim.export.st1')));
+    const rSt1Bar = el('div', 'sim-resolve-bar');
+    const st1Spacer = el('span', 'sim-resolve-seg');
+    st1Spacer.style.width = '26%';
+    const st1Seg = el('span', 'sim-resolve-seg sim-resolve-seg-srt');
+    st1Seg.style.width = '46%';
+    rSt1Bar.append(st1Spacer, st1Seg);
+    rSt1.append(rSt1Bar);
+
+    tracks.append(rV1, rA1, rA2, rSt1);
     resolveCard.append(
       resolveHead,
       tracks,
@@ -936,6 +1004,9 @@
       btn.classList.toggle('is-active', isActive);
       btn.setAttribute('aria-selected', String(isActive));
       btn.setAttribute('tabindex', isActive ? '0' : '-1');
+      if (isActive && typeof btn.scrollIntoView === 'function') {
+        btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     });
 
     if (dom.stage) {
