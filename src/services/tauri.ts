@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { t } from '@/i18n';
 import type {
   AppInfo,
   AudioPeaks,
@@ -25,9 +26,6 @@ export const FALLBACK_FFMPEG_LGPL_NOTICE =
   'Diese Anwendung nutzt FFmpeg und FFprobe (kompiliert unter der GNU Lesser General Public License v2.1 oder neuer, LGPL). ' +
   'FFmpeg ist eine Marke von Fabrice Bellard. Der vollständige Lizenztext sowie Hinweise zum Austausch der dynamisch/extern gebundenen Binaries sind im Projekt hinterlegt.';
 
-const TAURI_REQUIRED_ERROR =
-  'Diese Aktion benötigt die Desktop-App (Tauri). Im reinen Browser-Vorschaumodus steht das lokale Rust-Backend nicht zur Verfügung.';
-
 /**
  * Returns true when running inside the Tauri desktop WebView.
  */
@@ -37,12 +35,12 @@ export function isTauriRuntime(): boolean {
 
 function assertTauriRuntime(): void {
   if (!isTauriRuntime()) {
-    throw new Error(TAURI_REQUIRED_ERROR);
+    throw new Error(t('common.tauriRequired'));
   }
 }
 
 /**
- * Normalizes an unknown error thrown by Tauri IPC or JS into a readable German message.
+ * Normalizes an unknown error thrown by Tauri IPC or JS into a readable message.
  */
 export function formatIpcError(err: unknown): string {
   if (typeof err === 'string' && err.trim().length > 0) {
@@ -57,7 +55,7 @@ export function formatIpcError(err: unknown): string {
       return maybeMessage.trim();
     }
   }
-  return 'Ein unbekannter Fehler ist aufgetreten.';
+  return t('common.unknownError');
 }
 
 /**
@@ -129,8 +127,8 @@ export async function pickProjectFile(): Promise<string | null> {
   const selected = await openDialog({
     directory: false,
     multiple: false,
-    title: 'Projektdatei (project-*.json) auswählen',
-    filters: [{ name: 'Leonardo PreCut Projekt', extensions: ['json'] }],
+    title: t('import.dialogs.pickProjectFileTitle'),
+    filters: [{ name: t('import.dialogs.projectFileFilter'), extensions: ['json'] }],
   });
 
   if (typeof selected === 'string') {
@@ -147,7 +145,7 @@ export async function pickFcpxmlFile(): Promise<string | null> {
   const selected = await openDialog({
     directory: false,
     multiple: false,
-    title: 'DaVinci Resolve FCPXML auswählen',
+    title: t('import.dialogs.pickFcpxmlTitle'),
     filters: [{ name: 'FCPXML', extensions: ['fcpxml'] }],
   });
 
@@ -165,8 +163,13 @@ export async function pickMusicFiles(): Promise<string[]> {
   const selected = await openDialog({
     directory: false,
     multiple: true,
-    title: 'Musikdateien auswählen',
-    filters: [{ name: 'Audiodateien', extensions: ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg'] }],
+    title: t('import.dialogs.pickMusicTitle'),
+    filters: [
+      {
+        name: t('import.dialogs.audioFilesFilter'),
+        extensions: ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg'],
+      },
+    ],
   });
 
   if (Array.isArray(selected)) {
@@ -181,7 +184,7 @@ export async function pickMusicFiles(): Promise<string[]> {
 export async function pickFcpxmlSavePath(defaultName: string): Promise<string | null> {
   assertTauriRuntime();
   const selected = await saveDialog({
-    title: 'FCPXML exportieren',
+    title: t('import.dialogs.exportFcpxmlTitle'),
     defaultPath: defaultName,
     filters: [{ name: 'FCPXML', extensions: ['fcpxml'] }],
   });
@@ -322,8 +325,8 @@ export async function cancelCurrentJobIpc(): Promise<void> {
 export async function getAppInfoIpc(): Promise<AppInfo> {
   if (!isTauriRuntime()) {
     return {
-      version: '0.1.0 (Browser-Vorschau)',
-      ffmpegLicenseNotice: FALLBACK_FFMPEG_LGPL_NOTICE,
+      version: `0.1.0 (${t('common.browserMode')})`,
+      ffmpegLicenseNotice: t('common.licenseNoticeFallback'),
       sidecarAvailable: false,
     };
   }
@@ -359,6 +362,18 @@ export async function toggleTranscriptSegmentIpc(
 ): Promise<void> {
   assertTauriRuntime();
   await invoke<void>('toggle_transcript_segment', { clipId, segmentId, excluded });
+}
+
+export interface CustomLocaleFile {
+  fileName: string;
+  content: string;
+}
+
+export async function listCustomLocalesIpc(): Promise<CustomLocaleFile[]> {
+  if (!isTauriRuntime()) {
+    return [];
+  }
+  return invoke<CustomLocaleFile[]>('list_custom_locales');
 }
 
 export async function listenJobProgress(

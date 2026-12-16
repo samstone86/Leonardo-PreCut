@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-vue-next';
 import logoUrl from '@/assets/logo.png';
+import { useI18n } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import {
   formatIpcError,
@@ -21,6 +22,7 @@ import {
   pickProjectFile,
 } from '@/services/tauri';
 
+const { t } = useI18n();
 const store = useProjectStore();
 
 const newProjectName = ref('');
@@ -67,7 +69,7 @@ async function browseNewProjectDir(): Promise<void> {
   store.clearError();
   store.clearStatus();
   try {
-    const selected = await pickFolder('Ordner für neues Projekt wählen');
+    const selected = await pickFolder(t('welcome.pickNewProjectDirTitle'));
     if (selected) {
       newProjectDir.value = selected;
     }
@@ -90,7 +92,7 @@ const previewProjectFileName = computed(() => {
     .trim()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^[-_]+|[-_]+$/g, '');
-  return slug ? `project-${slug}.json` : 'project-<Projektname>.json';
+  return slug ? `project-${slug}.json` : t('welcome.projectFilePreviewPlaceholder');
 });
 
 async function browseOpenProjectFile(): Promise<void> {
@@ -128,7 +130,7 @@ async function handleImportFolders(): Promise<void> {
   store.clearError();
   store.clearStatus();
   try {
-    const selected = await pickFolders('Medienordner zum Importieren wählen');
+    const selected = await pickFolders(t('import.pickImportFoldersTitle'));
     if (selected.length > 0) {
       await store.importFolders(selected);
     }
@@ -156,8 +158,7 @@ async function handleAnalyzeClips(): Promise<void> {
   >
     <div v-if="!store.isTauri" role="alert" class="alert alert-info alert-soft sm:alert-horizontal">
       <span>
-        Browser-Vorschaumodus aktiv: Projektordner-Dialoge und lokale Speicherung stehen in der
-        Desktop-App (Tauri) zur Verfügung.
+        {{ t('common.browserPreviewBanner') }}
       </span>
     </div>
 
@@ -165,13 +166,15 @@ async function handleAnalyzeClips(): Promise<void> {
     <header class="flex flex-col items-center gap-4 text-center">
       <img
         :src="logoUrl"
-        alt="Leonardo PreCut"
+        :alt="t('common.appName')"
         class="h-16 w-16 rounded-2xl object-cover glow-primary"
       />
       <div class="space-y-1.5">
-        <h1 class="text-3xl font-bold tracking-tight text-base-content">Leonardo PreCut</h1>
+        <h1 class="text-3xl font-bold tracking-tight text-base-content">
+          {{ t('common.appName') }}
+        </h1>
         <p class="text-sm text-base-content/75">
-          Automatischer Reisevideo-Rohschnitt · 100 % lokal · DaVinci Resolve 21
+          {{ t('welcome.subtitle') }}
         </p>
       </div>
     </header>
@@ -183,35 +186,33 @@ async function handleAnalyzeClips(): Promise<void> {
         <div class="card-body">
           <h2 class="card-title text-lg">
             <FolderPlus class="h-5 w-5 text-primary shrink-0" :stroke-width="1.75" />
-            <span>Neues Projekt anlegen</span>
+            <span>{{ t('welcome.createProjectTitle') }}</span>
           </h2>
           <p class="grow-0 text-sm text-base-content/75">
-            Legt <code>{{ previewProjectFileName }}</code> sowie den lokalen Cache-Ordner
-            <code>.cutcache/</code> im gewählten Verzeichnis an. Quelldateien werden niemals
-            verändert.
+            {{ t('welcome.createProjectDesc', { fileName: previewProjectFileName }) }}
           </p>
 
           <form class="mt-2 flex flex-1 flex-col space-y-3" @submit.prevent="handleCreateProject">
             <fieldset class="fieldset min-w-0">
-              <legend class="fieldset-legend">Projektname</legend>
+              <legend class="fieldset-legend">{{ t('welcome.projectNameLabel') }}</legend>
               <input
                 v-model="newProjectName"
                 type="text"
                 class="input w-full"
-                placeholder="z. B. Norwegen-Reise 2026"
+                :placeholder="t('welcome.projectNamePlaceholder')"
                 :disabled="store.isBusy"
                 required
               />
             </fieldset>
 
             <fieldset class="fieldset min-w-0">
-              <legend class="fieldset-legend">Projektordner</legend>
+              <legend class="fieldset-legend">{{ t('welcome.projectDirLabel') }}</legend>
               <div class="flex flex-col gap-2 sm:flex-row">
                 <input
                   v-model="newProjectDir"
                   type="text"
                   class="input w-full"
-                  placeholder="Pfad zum Projektordner"
+                  :placeholder="t('welcome.projectDirPlaceholder')"
                   :disabled="store.isBusy"
                   required
                 />
@@ -221,10 +222,10 @@ async function handleAnalyzeClips(): Promise<void> {
                   :disabled="store.isBusy"
                   @click="browseNewProjectDir"
                 >
-                  Ordner wählen…
+                  {{ t('welcome.chooseFolder') }}
                 </button>
               </div>
-              <p class="text-xs text-base-content/70">Wird bei Bedarf automatisch angelegt.</p>
+              <p class="text-xs text-base-content/70">{{ t('welcome.projectDirHint') }}</p>
             </fieldset>
 
             <div class="card-actions mt-auto justify-end pt-3">
@@ -234,7 +235,7 @@ async function handleAnalyzeClips(): Promise<void> {
                 :disabled="store.isBusy"
               >
                 <FolderPlus class="h-4 w-4" :stroke-width="1.75" />
-                <span>Projekt erstellen</span>
+                <span>{{ t('welcome.createProjectAction') }}</span>
               </button>
             </div>
           </form>
@@ -246,23 +247,21 @@ async function handleAnalyzeClips(): Promise<void> {
         <div class="card-body">
           <h2 class="card-title text-lg">
             <FolderOpen class="h-5 w-5 text-secondary shrink-0" :stroke-width="1.75" />
-            <span>Bestehendes Projekt öffnen</span>
+            <span>{{ t('welcome.openProjectTitle') }}</span>
           </h2>
           <p class="grow-0 text-sm text-base-content/75">
-            Öffnet ein vorhandenes Leonardo-PreCut-Projekt über seine
-            <code>project-*.json</code>-Datei (oder über einen Projektordner mit gespeicherter
-            Projektdatei).
+            {{ t('welcome.openProjectDesc') }}
           </p>
 
           <form class="mt-2 flex flex-1 flex-col space-y-3" @submit.prevent="handleOpenProject">
             <fieldset class="fieldset min-w-0">
-              <legend class="fieldset-legend">Projektdatei oder Projektordner</legend>
+              <legend class="fieldset-legend">{{ t('welcome.openProjectPathLabel') }}</legend>
               <div class="flex flex-col gap-2 sm:flex-row">
                 <input
                   v-model="openProjectDir"
                   type="text"
                   class="input w-full"
-                  placeholder="Pfad zur project-*.json oder zum Projektordner"
+                  :placeholder="t('welcome.openProjectPathPlaceholder')"
                   :disabled="store.isBusy"
                   required
                 />
@@ -272,19 +271,18 @@ async function handleAnalyzeClips(): Promise<void> {
                   :disabled="store.isBusy"
                   @click="browseOpenProjectFile"
                 >
-                  Datei wählen…
+                  {{ t('welcome.chooseFile') }}
                 </button>
               </div>
               <p class="text-xs text-base-content/70">
-                Unterstützt <code>project-&lt;Projektname&gt;.json</code> sowie ältere
-                <code>project.json</code>-Dateien.
+                {{ t('welcome.openProjectHint') }}
               </p>
             </fieldset>
 
             <div class="card-actions mt-auto justify-end pt-3">
               <button type="submit" class="btn btn-secondary" :disabled="store.isBusy">
                 <FolderOpen class="h-4 w-4" :stroke-width="1.75" />
-                <span>Projekt öffnen</span>
+                <span>{{ t('welcome.openProjectAction') }}</span>
               </button>
             </div>
           </form>
@@ -297,8 +295,7 @@ async function handleAnalyzeClips(): Promise<void> {
   <div v-else class="space-y-5 p-6">
     <div v-if="!store.isTauri" role="alert" class="alert alert-info alert-soft sm:alert-horizontal">
       <span>
-        Browser-Vorschaumodus aktiv: Projektordner-Dialoge und lokale Speicherung stehen in der
-        Desktop-App (Tauri) zur Verfügung.
+        {{ t('common.browserPreviewBanner') }}
       </span>
     </div>
 
@@ -310,7 +307,7 @@ async function handleAnalyzeClips(): Promise<void> {
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="card-title text-xl tracking-tight">{{ store.project.name }}</h2>
               <span class="badge badge-soft badge-sm">
-                Schema v{{ store.project.schemaVersion }}
+                {{ t('import.schemaVersion', { version: store.project.schemaVersion }) }}
               </span>
             </div>
             <p class="min-w-0 break-all font-mono text-xs text-base-content/75">
@@ -318,16 +315,28 @@ async function handleAnalyzeClips(): Promise<void> {
             </p>
             <div class="flex flex-wrap items-center gap-2 pt-0.5">
               <span class="badge badge-soft badge-primary">
-                {{ store.project.clips.length }} Clips ({{ activeClipsCount }} aktiv)
+                {{
+                  t('import.clipsSummary', {
+                    total: store.project.clips.length,
+                    active: activeClipsCount,
+                  })
+                }}
               </span>
               <span
                 v-if="store.probedClipCount > 0"
                 class="badge badge-soft"
                 :class="store.pendingAnalysisCount === 0 ? 'badge-success' : 'badge-info'"
               >
-                {{ store.analyzedClipCount }} / {{ store.probedClipCount }} analysiert
+                {{
+                  t('import.analyzedSummary', {
+                    analyzed: store.analyzedClipCount,
+                    probed: store.probedClipCount,
+                  })
+                }}
               </span>
-              <span class="badge badge-soft">{{ importSources.length }} Quellen</span>
+              <span class="badge badge-soft">
+                {{ t('import.sourcesSummary', { count: importSources.length }) }}
+              </span>
             </div>
           </div>
 
@@ -340,7 +349,7 @@ async function handleAnalyzeClips(): Promise<void> {
               @click="store.saveProject()"
             >
               <Save class="h-4 w-4" :stroke-width="1.75" />
-              <span>Projekt speichern</span>
+              <span>{{ t('import.saveProject') }}</span>
             </button>
 
             <button
@@ -351,7 +360,7 @@ async function handleAnalyzeClips(): Promise<void> {
               @click="handleAnalyzeClips"
             >
               <Sparkles class="h-4 w-4" :stroke-width="1.75" />
-              <span>Clips analysieren</span>
+              <span>{{ t('import.analyzeClips') }}</span>
             </button>
 
             <button
@@ -362,7 +371,7 @@ async function handleAnalyzeClips(): Promise<void> {
               @click="handleImportFolders"
             >
               <FolderInput class="h-4 w-4" :stroke-width="1.75" />
-              <span>Ordner importieren…</span>
+              <span>{{ t('import.importFolders') }}</span>
             </button>
 
             <button
@@ -373,7 +382,7 @@ async function handleAnalyzeClips(): Promise<void> {
               @click="handleProbeMissingClips"
             >
               <Download class="h-4 w-4" :stroke-width="1.75" />
-              <span>Metadaten laden ({{ store.unprobedClipCount }})</span>
+              <span>{{ t('import.loadMetadata', { count: store.unprobedClipCount }) }}</span>
             </button>
 
             <button
@@ -384,7 +393,7 @@ async function handleAnalyzeClips(): Promise<void> {
               @click="handleAnalyzeClips"
             >
               <Sparkles class="h-4 w-4" :stroke-width="1.75" />
-              <span>Clips analysieren</span>
+              <span>{{ t('import.analyzeClips') }}</span>
             </button>
 
             <button
@@ -394,7 +403,7 @@ async function handleAnalyzeClips(): Promise<void> {
               :class="{ 'glow-primary': isImportStepReady }"
               @click="store.setActiveTab('review')"
             >
-              <span>Weiter zu 2. Sichten</span>
+              <span>{{ t('import.nextToReview') }}</span>
               <ArrowRight class="h-4 w-4" :stroke-width="1.75" />
             </button>
           </div>
@@ -403,7 +412,7 @@ async function handleAnalyzeClips(): Promise<void> {
         <!-- Importierte Quellen -->
         <div v-if="importSources.length > 0" class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wide text-base-content/75">
-            Importierte Quellen
+            {{ t('import.importedSources') }}
           </h3>
           <ul class="list rounded-box border border-base-content/10 bg-base-100/50">
             <li
@@ -416,7 +425,11 @@ async function handleAnalyzeClips(): Promise<void> {
                   class="badge badge-soft badge-sm"
                   :class="source.type === 'fcpxml' ? 'badge-primary' : 'badge-info'"
                 >
-                  {{ source.type === 'fcpxml' ? 'FCPXML' : 'Ordner' }}
+                  {{
+                    source.type === 'fcpxml'
+                      ? t('import.sourceTypeFcpxml')
+                      : t('import.sourceTypeFolder')
+                  }}
                 </span>
               </div>
               <div class="min-w-0 break-all font-mono text-xs text-base-content/80">
@@ -426,7 +439,7 @@ async function handleAnalyzeClips(): Promise<void> {
           </ul>
         </div>
         <p v-else class="text-xs text-base-content/75">
-          Noch keine Medienordner oder FCPXML-Timelines importiert.
+          {{ t('import.noSourcesYet') }}
         </p>
 
         <!-- Fehlende Metadaten & Vorschaubilder nachladen -->
@@ -436,9 +449,11 @@ async function handleAnalyzeClips(): Promise<void> {
           class="alert alert-info alert-soft sm:alert-horizontal"
         >
           <span>
-            Für {{ store.unprobedClipCount }}
-            {{ store.unprobedClipCount === 1 ? 'Clip fehlen' : 'Clips fehlen' }} noch
-            FFprobe-Metadaten oder Vorschaubilder.
+            {{
+              store.unprobedClipCount === 1
+                ? t('import.missingMetadataSingle', { count: store.unprobedClipCount })
+                : t('import.missingMetadataPlural', { count: store.unprobedClipCount })
+            }}
           </span>
           <button
             type="button"
@@ -447,7 +462,7 @@ async function handleAnalyzeClips(): Promise<void> {
             @click="handleProbeMissingClips"
           >
             <Download class="h-4 w-4" :stroke-width="1.75" />
-            <span>Metadaten &amp; Vorschaubilder laden ({{ store.unprobedClipCount }} Clips)</span>
+            <span>{{ t('import.loadMetadataAndThumbs', { count: store.unprobedClipCount }) }}</span>
           </button>
         </div>
 
@@ -459,13 +474,11 @@ async function handleAnalyzeClips(): Promise<void> {
           <summary class="collapse-title flex items-center gap-2 text-sm font-medium text-warning">
             <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
             <span>
-              {{ store.probeErrorClips.length }}
               {{
                 store.probeErrorClips.length === 1
-                  ? 'Datei konnte nicht verarbeitet werden'
-                  : 'Dateien konnten nicht verarbeitet werden'
+                  ? t('import.probeErrorSingle', { count: store.probeErrorClips.length })
+                  : t('import.probeErrorPlural', { count: store.probeErrorClips.length })
               }}
-              (übersprungen / defekt)
             </span>
           </summary>
           <div class="collapse-content">
@@ -496,7 +509,7 @@ async function handleAnalyzeClips(): Promise<void> {
     <!-- 2-Spalten Medien-Import -->
     <section class="space-y-3">
       <h2 class="text-sm font-semibold uppercase tracking-wide text-base-content/75">
-        Medien hinzufügen
+        {{ t('import.addMediaHeading') }}
       </h2>
 
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -505,18 +518,16 @@ async function handleAnalyzeClips(): Promise<void> {
             <div class="flex items-center justify-between gap-2">
               <h3 class="card-title text-base">
                 <FolderInput class="h-5 w-5 text-primary shrink-0" :stroke-width="1.75" />
-                <span>Ordner-Import (Rohmaterial)</span>
+                <span>{{ t('import.folderImportTitle') }}</span>
               </h3>
-              <span class="badge badge-sm badge-soft badge-success">Bereit</span>
+              <span class="badge badge-sm badge-soft badge-success">{{ t('common.ready') }}</span>
             </div>
             <p class="grow-0 text-sm text-base-content/75">
-              Rekursiver Scan von Kamera-, Drohnen-, Smartphone- und Actioncam-Ordnern inkl.
-              FFprobe-Metadaten (Auflösung, FPS, Hochformat, Aufnahmezeit, O-Ton) und
-              Vorschaubildern.
+              {{ t('import.folderImportDesc') }}
             </p>
             <div class="card-actions mt-auto items-center justify-between pt-2">
               <span class="text-xs text-base-content/70">
-                Mehrfachauswahl möglich (rekursiver Scan)
+                {{ t('import.folderImportHint') }}
               </span>
               <button
                 type="button"
@@ -525,7 +536,7 @@ async function handleAnalyzeClips(): Promise<void> {
                 @click="handleImportFolders"
               >
                 <FolderInput class="h-4 w-4" :stroke-width="1.75" />
-                <span>Ordner importieren…</span>
+                <span>{{ t('import.importFolders') }}</span>
               </button>
             </div>
           </div>
@@ -536,17 +547,16 @@ async function handleAnalyzeClips(): Promise<void> {
             <div class="flex items-center justify-between gap-2">
               <h3 class="card-title text-base">
                 <FileCode2 class="h-5 w-5 text-secondary shrink-0" :stroke-width="1.75" />
-                <span>Resolve-Timeline laden (FCPXML)</span>
+                <span>{{ t('import.fcpxmlImportTitle') }}</span>
               </h3>
-              <span class="badge badge-sm badge-soft badge-success">Bereit</span>
+              <span class="badge badge-sm badge-soft badge-success">{{ t('common.ready') }}</span>
             </div>
             <p class="grow-0 text-sm text-base-content/75">
-              Übernimmt eine vorsortierte Timeline aus DaVinci Resolve 21 Free inklusive
-              Clip-Reihenfolge, gesetzter In/Out-Bereiche sowie Timeline-FPS und Auflösung.
+              {{ t('import.fcpxmlImportDesc') }}
             </p>
             <div class="card-actions mt-auto items-center justify-between pt-2">
               <span class="text-xs text-base-content/70">
-                Unterstützt DaVinci Resolve FCPXML 1.9 / 1.10
+                {{ t('import.fcpxmlImportHint') }}
               </span>
               <button
                 type="button"
@@ -555,7 +565,7 @@ async function handleAnalyzeClips(): Promise<void> {
                 @click="handleImportFcpxml"
               >
                 <FileCode2 class="h-4 w-4" :stroke-width="1.75" />
-                <span>FCPXML importieren…</span>
+                <span>{{ t('import.fcpxmlImportAction') }}</span>
               </button>
             </div>
           </div>
@@ -566,7 +576,7 @@ async function handleAnalyzeClips(): Promise<void> {
     <!-- Projekt wechseln / neu anlegen -->
     <details class="collapse collapse-arrow glass-panel">
       <summary class="collapse-title text-sm font-medium">
-        Projekt wechseln oder neues Projekt anlegen
+        {{ t('import.switchOrCreateProject') }}
       </summary>
       <div class="collapse-content">
         <div class="grid grid-cols-1 gap-5 pt-2 lg:grid-cols-2">
@@ -575,12 +585,10 @@ async function handleAnalyzeClips(): Promise<void> {
             <div class="card-body">
               <h3 class="card-title text-base">
                 <FolderPlus class="h-4 w-4 text-primary shrink-0" :stroke-width="1.75" />
-                <span>Neues Projekt anlegen</span>
+                <span>{{ t('welcome.createProjectTitle') }}</span>
               </h3>
               <p class="grow-0 text-sm text-base-content/75">
-                Legt <code>{{ previewProjectFileName }}</code> sowie den lokalen Cache-Ordner
-                <code>.cutcache/</code> im gewählten Verzeichnis an. Quelldateien werden niemals
-                verändert.
+                {{ t('welcome.createProjectDesc', { fileName: previewProjectFileName }) }}
               </p>
 
               <form
@@ -588,25 +596,25 @@ async function handleAnalyzeClips(): Promise<void> {
                 @submit.prevent="handleCreateProject"
               >
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Projektname</legend>
+                  <legend class="fieldset-legend">{{ t('welcome.projectNameLabel') }}</legend>
                   <input
                     v-model="newProjectName"
                     type="text"
                     class="input w-full"
-                    placeholder="z. B. Norwegen-Reise 2026"
+                    :placeholder="t('welcome.projectNamePlaceholder')"
                     :disabled="store.isBusy"
                     required
                   />
                 </fieldset>
 
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Projektordner</legend>
+                  <legend class="fieldset-legend">{{ t('welcome.projectDirLabel') }}</legend>
                   <div class="flex flex-col gap-2 sm:flex-row">
                     <input
                       v-model="newProjectDir"
                       type="text"
                       class="input w-full"
-                      placeholder="Pfad zum Projektordner"
+                      :placeholder="t('welcome.projectDirPlaceholder')"
                       :disabled="store.isBusy"
                       required
                     />
@@ -616,16 +624,16 @@ async function handleAnalyzeClips(): Promise<void> {
                       :disabled="store.isBusy"
                       @click="browseNewProjectDir"
                     >
-                      Ordner wählen…
+                      {{ t('welcome.chooseFolder') }}
                     </button>
                   </div>
-                  <p class="text-xs text-base-content/70">Wird bei Bedarf automatisch angelegt.</p>
+                  <p class="text-xs text-base-content/70">{{ t('welcome.projectDirHint') }}</p>
                 </fieldset>
 
                 <div class="card-actions mt-auto justify-end pt-2">
                   <button type="submit" class="btn btn-secondary" :disabled="store.isBusy">
                     <FolderPlus class="h-4 w-4" :stroke-width="1.75" />
-                    <span>Projekt erstellen</span>
+                    <span>{{ t('welcome.createProjectAction') }}</span>
                   </button>
                 </div>
               </form>
@@ -637,23 +645,21 @@ async function handleAnalyzeClips(): Promise<void> {
             <div class="card-body">
               <h3 class="card-title text-base">
                 <FolderOpen class="h-4 w-4 text-secondary shrink-0" :stroke-width="1.75" />
-                <span>Bestehendes Projekt öffnen</span>
+                <span>{{ t('welcome.openProjectTitle') }}</span>
               </h3>
               <p class="grow-0 text-sm text-base-content/75">
-                Öffnet ein vorhandenes Leonardo-PreCut-Projekt über seine
-                <code>project-*.json</code>-Datei (oder über einen Projektordner mit gespeicherter
-                Projektdatei).
+                {{ t('welcome.openProjectDesc') }}
               </p>
 
               <form class="mt-2 flex flex-1 flex-col space-y-3" @submit.prevent="handleOpenProject">
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Projektdatei oder Projektordner</legend>
+                  <legend class="fieldset-legend">{{ t('welcome.openProjectPathLabel') }}</legend>
                   <div class="flex flex-col gap-2 sm:flex-row">
                     <input
                       v-model="openProjectDir"
                       type="text"
                       class="input w-full"
-                      placeholder="Pfad zur project-*.json oder zum Projektordner"
+                      :placeholder="t('welcome.openProjectPathPlaceholder')"
                       :disabled="store.isBusy"
                       required
                     />
@@ -663,19 +669,18 @@ async function handleAnalyzeClips(): Promise<void> {
                       :disabled="store.isBusy"
                       @click="browseOpenProjectFile"
                     >
-                      Datei wählen…
+                      {{ t('welcome.chooseFile') }}
                     </button>
                   </div>
                   <p class="text-xs text-base-content/70">
-                    Unterstützt <code>project-&lt;Projektname&gt;.json</code> sowie ältere
-                    <code>project.json</code>-Dateien.
+                    {{ t('welcome.openProjectHint') }}
                   </p>
                 </fieldset>
 
                 <div class="card-actions mt-auto justify-end pt-2">
                   <button type="submit" class="btn btn-secondary" :disabled="store.isBusy">
                     <FolderOpen class="h-4 w-4" :stroke-width="1.75" />
-                    <span>Projekt öffnen</span>
+                    <span>{{ t('welcome.openProjectAction') }}</span>
                   </button>
                 </div>
               </form>

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Film,
   FolderInput,
+  Globe,
   LayoutGrid,
   PanelLeftClose,
   PanelLeftOpen,
@@ -14,6 +15,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-vue-next';
+import { useI18n } from './i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import type { AppTab } from '@/types/project';
 import ImportView from '@/views/ImportView.vue';
@@ -23,6 +25,7 @@ import TimelineView from '@/views/TimelineView.vue';
 import ExportView from '@/views/ExportView.vue';
 import logoUrl from '@/assets/logo.png';
 
+const { t, locale, availableLocales, setLocale, translateBackendText } = useI18n();
 const store = useProjectStore();
 const licenseModalRef = ref<HTMLDialogElement | null>(null);
 const sidecarWarningDismissed = ref<boolean>(false);
@@ -34,13 +37,13 @@ interface NavStep {
   icon: Component;
 }
 
-const steps: NavStep[] = [
-  { id: 'import', label: 'Projekt & Import', icon: FolderInput },
-  { id: 'review', label: 'Sichten & Sync', icon: LayoutGrid },
-  { id: 'rules', label: 'Schnittregeln', icon: SlidersHorizontal },
-  { id: 'timeline', label: 'Timeline & Musik', icon: Film },
-  { id: 'export', label: 'Export', icon: Share },
-];
+const steps = computed<NavStep[]>(() => [
+  { id: 'import', label: t('nav.import'), icon: FolderInput },
+  { id: 'review', label: t('nav.review'), icon: LayoutGrid },
+  { id: 'rules', label: t('nav.rules'), icon: SlidersHorizontal },
+  { id: 'timeline', label: t('nav.timeline'), icon: Film },
+  { id: 'export', label: t('nav.export'), icon: Share },
+]);
 
 const stepCompleted = computed<Record<AppTab, boolean>>(() => {
   const importReady =
@@ -77,20 +80,26 @@ const hasTopNotifications = computed<boolean>(
 
 const timelineEntryCount = computed<number>(() => store.project?.lastCutPlan?.entries.length ?? 0);
 
-const JOB_TYPE_LABELS: Record<string, string> = {
-  probing: 'Metadaten & Vorschaubilder werden geladen…',
-  analysis: 'Bild- & Tonanalyse läuft…',
-  proxies: 'Vorschau-Proxys werden erstellt…',
-  whisper: 'Whisper-Transkription läuft…',
-  'whisper-model': 'Whisper-Sprachmodell wird heruntergeladen…',
+const JOB_TYPE_LABEL_KEYS: Record<string, string> = {
+  probing: 'common.jobs.probing',
+  analysis: 'common.jobs.analysis',
+  proxies: 'common.jobs.proxies',
+  whisper: 'common.jobs.whisper',
+  'whisper-model': 'common.jobs.whisperModel',
 };
 
 const progressLabel = computed<string>(() => {
   const jobType = store.progress?.jobType;
-  if (jobType && jobType in JOB_TYPE_LABELS) {
-    return JOB_TYPE_LABELS[jobType];
+  if (jobType && jobType in JOB_TYPE_LABEL_KEYS) {
+    return t(JOB_TYPE_LABEL_KEYS[jobType]);
   }
-  return store.busyLabel || jobType || 'Verarbeitung läuft…';
+  if (store.busyLabel) {
+    return translateBackendText(store.busyLabel);
+  }
+  if (jobType) {
+    return translateBackendText(jobType);
+  }
+  return t('common.processing');
 });
 
 const progressPercent = computed<number>(() => {
@@ -100,6 +109,13 @@ const progressPercent = computed<number>(() => {
   }
   return Math.min(100, Math.round((p.done / p.total) * 100));
 });
+
+function handleLocaleChange(event: Event): void {
+  const target = event.target as HTMLSelectElement | null;
+  if (target?.value) {
+    setLocale(target.value);
+  }
+}
 
 function toggleSidebar(): void {
   sidebarCollapsed.value = !sidebarCollapsed.value;
@@ -131,12 +147,16 @@ onUnmounted(() => {
           class="glass-panel-strong pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-xs"
         >
           <span v-if="!store.isTauri" class="badge badge-soft badge-warning badge-xs">
-            Browser-Modus
+            {{ t('common.browserMode') }}
           </span>
           <span
             class="inline-flex items-center gap-1.5"
             :class="store.appInfo.sidecarAvailable ? 'text-success' : 'text-warning'"
-            :title="store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt'"
+            :title="
+              store.appInfo.sidecarAvailable
+                ? t('common.ffmpegReady')
+                : t('common.ffmpegNotDetected')
+            "
           >
             <CheckCircle2
               v-if="store.appInfo.sidecarAvailable"
@@ -145,19 +165,37 @@ onUnmounted(() => {
             />
             <AlertTriangle v-else class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
             <span class="hidden sm:inline">
-              {{ store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt' }}
+              {{
+                store.appInfo.sidecarAvailable
+                  ? t('common.ffmpegReady')
+                  : t('common.ffmpegNotDetected')
+              }}
             </span>
           </span>
           <span class="h-3 w-px bg-base-content/15" aria-hidden="true" />
           <button
             type="button"
             class="inline-flex items-center gap-1 text-base-content/75 transition-colors hover:text-base-content"
-            title="FFmpeg-Lizenzhinweis (LGPL)"
+            :title="t('common.licenseTitle')"
             @click="openLicenseModal"
           >
             <Scale class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-            <span>Lizenz</span>
+            <span>{{ t('common.license') }}</span>
           </button>
+          <span class="h-3 w-px bg-base-content/15" aria-hidden="true" />
+          <label class="inline-flex items-center gap-1 text-base-content/75">
+            <Globe class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" aria-hidden="true" />
+            <select
+              class="select select-xs h-6 min-h-0 border-0 bg-transparent px-1 text-xs font-medium text-base-content/85 focus:outline-none"
+              :value="locale"
+              :aria-label="t('common.language')"
+              @change="handleLocaleChange"
+            >
+              <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">
+                {{ loc.name }}
+              </option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -171,18 +209,17 @@ onUnmounted(() => {
           <div class="flex min-w-0 flex-1 items-center gap-2.5">
             <AlertTriangle class="h-4 w-4 shrink-0 text-warning" :stroke-width="1.75" />
             <span class="text-base-content/90">
-              FFmpeg- und FFprobe-Sidecars wurden nicht gefunden. Metadaten, Vorschaubilder und
-              Analyse erfordern die installierten Binaries.
+              {{ t('common.sidecarWarningShort') }}
             </span>
           </div>
           <div class="flex shrink-0 items-center gap-1.5">
             <button type="button" class="btn btn-xs btn-outline" @click="openLicenseModal">
-              Hinweise
+              {{ t('common.notes') }}
             </button>
             <button
               type="button"
               class="btn btn-xs btn-ghost btn-square"
-              aria-label="Warnung schließen"
+              :aria-label="t('common.closeWarning')"
               @click="sidecarWarningDismissed = true"
             >
               <X class="h-3.5 w-3.5" :stroke-width="1.75" />
@@ -197,12 +234,12 @@ onUnmounted(() => {
         >
           <div class="flex min-w-0 flex-1 items-center gap-2.5">
             <AlertCircle class="h-4 w-4 shrink-0 text-error" :stroke-width="1.75" />
-            <span class="text-base-content/95">{{ store.errorMessage }}</span>
+            <span class="text-base-content/95">{{ translateBackendText(store.errorMessage) }}</span>
           </div>
           <button
             type="button"
             class="btn btn-xs btn-ghost btn-square shrink-0"
-            aria-label="Fehler schließen"
+            :aria-label="t('common.closeError')"
             @click="store.clearError()"
           >
             <X class="h-3.5 w-3.5" :stroke-width="1.75" />
@@ -216,12 +253,14 @@ onUnmounted(() => {
         >
           <div class="flex min-w-0 flex-1 items-center gap-2.5">
             <CheckCircle2 class="h-4 w-4 shrink-0 text-success" :stroke-width="1.75" />
-            <span class="text-base-content/95">{{ store.statusMessage }}</span>
+            <span class="text-base-content/95">
+              {{ translateBackendText(store.statusMessage) }}
+            </span>
           </div>
           <button
             type="button"
             class="btn btn-xs btn-ghost btn-square shrink-0"
-            aria-label="Status schließen"
+            :aria-label="t('common.closeStatus')"
             @click="store.clearStatus()"
           >
             <X class="h-3.5 w-3.5" :stroke-width="1.75" />
@@ -240,7 +279,13 @@ onUnmounted(() => {
                 v-if="store.progress && store.progress.total > 0"
                 class="shrink-0 text-base-content/70"
               >
-                {{ store.progress.done }} / {{ store.progress.total }} ({{ progressPercent }} %)
+                {{
+                  t('common.progressCount', {
+                    done: store.progress.done,
+                    total: store.progress.total,
+                    percent: progressPercent,
+                  })
+                }}
               </span>
             </div>
             <progress
@@ -249,7 +294,7 @@ onUnmounted(() => {
               :max="store.progress && store.progress.total > 0 ? store.progress.total : 100"
             ></progress>
             <p v-if="store.progress?.currentFile" class="truncate text-xs text-base-content/65">
-              {{ store.progress.currentFile }}
+              {{ translateBackendText(store.progress.currentFile) }}
             </p>
           </div>
           <button
@@ -259,7 +304,7 @@ onUnmounted(() => {
             :disabled="store.isCancelling"
             @click="store.cancelJob()"
           >
-            {{ store.isCancelling ? 'Abbruch läuft…' : 'Abbrechen' }}
+            {{ store.isCancelling ? t('common.cancelling') : t('common.cancel') }}
           </button>
         </div>
       </div>
@@ -275,7 +320,7 @@ onUnmounted(() => {
       <aside
         class="glass-panel-strong flex shrink-0 flex-col border-r border-base-content/10 transition-[width] duration-200"
         :class="sidebarCollapsed ? 'w-[72px]' : 'w-60'"
-        aria-label="Studio-Navigation"
+        :aria-label="t('nav.studioNavigation')"
       >
         <!-- Sidebar-Kopf: Logo, Brand, Collapse-Toggle, Projekt-Pill -->
         <div class="border-b border-base-content/10 p-3">
@@ -286,21 +331,21 @@ onUnmounted(() => {
             <div class="flex min-w-0 items-center gap-2.5">
               <img
                 :src="logoUrl"
-                alt="Leonardo PreCut Logo"
+                :alt="t('common.appName')"
                 class="glow-primary h-9 w-9 shrink-0 rounded-xl object-cover shadow-md"
               />
               <span
                 v-if="!sidebarCollapsed"
                 class="truncate text-sm font-semibold tracking-tight text-base-content"
               >
-                Leonardo PreCut
+                {{ t('common.appName') }}
               </span>
             </div>
             <button
               type="button"
               class="btn btn-ghost btn-xs btn-square shrink-0 text-base-content/70 hover:text-base-content"
-              :title="sidebarCollapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'"
-              :aria-label="sidebarCollapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'"
+              :title="sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')"
+              :aria-label="sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')"
               :aria-expanded="!sidebarCollapsed"
               @click="toggleSidebar"
             >
@@ -322,7 +367,10 @@ onUnmounted(() => {
         </div>
 
         <!-- 5 vertikale Workflow-Schritte -->
-        <nav class="studio-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5" aria-label="Workflow">
+        <nav
+          class="studio-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5"
+          :aria-label="t('nav.workflow')"
+        >
           <button
             v-for="step in steps"
             :key="step.id"
@@ -381,19 +429,23 @@ onUnmounted(() => {
           </button>
         </nav>
 
-        <!-- Sidebar-Footer: FFmpeg-Status, Lizenz, Version -->
+        <!-- Sidebar-Footer: FFmpeg-Status, Sprache, Lizenz, Version -->
         <div class="space-y-2 border-t border-base-content/10 p-2.5 text-xs">
           <div
             v-if="!store.isTauri && !sidebarCollapsed"
             class="badge badge-soft badge-warning badge-xs w-full justify-center py-2"
           >
-            Browser-Modus
+            {{ t('common.browserMode') }}
           </div>
 
           <div
             class="flex items-center gap-2 rounded-lg border border-base-content/10 bg-base-100/45 px-2.5 py-1.5"
             :class="sidebarCollapsed ? 'justify-center px-1.5' : ''"
-            :title="store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg nicht erkannt'"
+            :title="
+              store.appInfo.sidecarAvailable
+                ? t('common.ffmpegReady')
+                : t('common.ffmpegNotDetected')
+            "
           >
             <CheckCircle2
               v-if="store.appInfo.sidecarAvailable"
@@ -406,8 +458,33 @@ onUnmounted(() => {
               class="truncate"
               :class="store.appInfo.sidecarAvailable ? 'text-base-content/85' : 'text-warning'"
             >
-              {{ store.appInfo.sidecarAvailable ? 'FFmpeg bereit' : 'FFmpeg fehlt' }}
+              {{
+                store.appInfo.sidecarAvailable ? t('common.ffmpegReady') : t('common.ffmpegMissing')
+              }}
             </span>
+          </div>
+
+          <div
+            class="flex items-center gap-1.5 rounded-lg border border-base-content/10 bg-base-100/45 px-2 py-1"
+            :class="sidebarCollapsed ? 'flex-col justify-center gap-1 px-1 py-1.5' : ''"
+            :title="t('common.language')"
+          >
+            <Globe
+              class="h-3.5 w-3.5 shrink-0 text-base-content/70"
+              :stroke-width="1.75"
+              aria-hidden="true"
+            />
+            <select
+              class="select select-xs h-6 min-h-0 w-full border-0 bg-transparent text-xs text-base-content/85 focus:outline-none"
+              :class="sidebarCollapsed ? 'px-0.5 text-[10px]' : 'flex-1 px-1'"
+              :value="locale"
+              :aria-label="t('common.language')"
+              @change="handleLocaleChange"
+            >
+              <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">
+                {{ sidebarCollapsed ? loc.code.toUpperCase() : loc.name }}
+              </option>
+            </select>
           </div>
 
           <div
@@ -417,15 +494,15 @@ onUnmounted(() => {
             <button
               type="button"
               class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-base-content/70 transition-colors hover:bg-base-300/40 hover:text-base-content"
-              title="FFmpeg-Lizenzhinweis (LGPL)"
+              :title="t('common.licenseTitle')"
               @click="openLicenseModal"
             >
               <Scale class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-              <span v-if="!sidebarCollapsed">LGPL-Lizenz</span>
+              <span v-if="!sidebarCollapsed">{{ t('common.lgplLicense') }}</span>
             </button>
             <span
               class="text-[11px] text-base-content/55"
-              :title="`Version ${store.appInfo.version}`"
+              :title="t('common.version', { version: store.appInfo.version })"
             >
               v{{ store.appInfo.version }}
             </span>
@@ -448,19 +525,17 @@ onUnmounted(() => {
             <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <AlertTriangle class="h-4 w-4 shrink-0 text-warning" :stroke-width="1.75" />
               <span class="text-base-content/90">
-                FFmpeg- und FFprobe-Sidecars wurden nicht gefunden. Metadaten-Auslesung,
-                Vorschaubilder und Bild-/Tonanalyse können erst nach der Installation ausgeführt
-                werden.
+                {{ t('common.sidecarWarningFull') }}
               </span>
             </div>
             <div class="flex shrink-0 items-center gap-1.5">
               <button type="button" class="btn btn-xs btn-outline" @click="openLicenseModal">
-                FFmpeg-Hinweise
+                {{ t('common.ffmpegNotes') }}
               </button>
               <button
                 type="button"
                 class="btn btn-xs btn-ghost btn-square"
-                aria-label="Warnung schließen"
+                :aria-label="t('common.closeWarning')"
                 @click="sidecarWarningDismissed = true"
               >
                 <X class="h-3.5 w-3.5" :stroke-width="1.75" />
@@ -475,12 +550,14 @@ onUnmounted(() => {
           >
             <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <AlertCircle class="h-4 w-4 shrink-0 text-error" :stroke-width="1.75" />
-              <span class="text-base-content/95">{{ store.errorMessage }}</span>
+              <span class="text-base-content/95">
+                {{ translateBackendText(store.errorMessage) }}
+              </span>
             </div>
             <button
               type="button"
               class="btn btn-xs btn-ghost btn-square shrink-0"
-              aria-label="Fehler schließen"
+              :aria-label="t('common.closeError')"
               @click="store.clearError()"
             >
               <X class="h-3.5 w-3.5" :stroke-width="1.75" />
@@ -494,12 +571,14 @@ onUnmounted(() => {
           >
             <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <CheckCircle2 class="h-4 w-4 shrink-0 text-success" :stroke-width="1.75" />
-              <span class="text-base-content/95">{{ store.statusMessage }}</span>
+              <span class="text-base-content/95">
+                {{ translateBackendText(store.statusMessage) }}
+              </span>
             </div>
             <button
               type="button"
               class="btn btn-xs btn-ghost btn-square shrink-0"
-              aria-label="Status schließen"
+              :aria-label="t('common.closeStatus')"
               @click="store.clearStatus()"
             >
               <X class="h-3.5 w-3.5" :stroke-width="1.75" />
@@ -518,7 +597,13 @@ onUnmounted(() => {
                   v-if="store.progress && store.progress.total > 0"
                   class="shrink-0 text-base-content/70"
                 >
-                  {{ store.progress.done }} / {{ store.progress.total }} ({{ progressPercent }} %)
+                  {{
+                    t('common.progressCount', {
+                      done: store.progress.done,
+                      total: store.progress.total,
+                      percent: progressPercent,
+                    })
+                  }}
                 </span>
               </div>
               <progress
@@ -529,7 +614,7 @@ onUnmounted(() => {
                 :max="store.progress && store.progress.total > 0 ? store.progress.total : 100"
               ></progress>
               <p v-if="store.progress?.currentFile" class="truncate text-xs text-base-content/65">
-                {{ store.progress.currentFile }}
+                {{ translateBackendText(store.progress.currentFile) }}
               </p>
             </div>
             <button
@@ -539,7 +624,7 @@ onUnmounted(() => {
               :disabled="store.isCancelling"
               @click="store.cancelJob()"
             >
-              {{ store.isCancelling ? 'Abbruch läuft…' : 'Abbrechen' }}
+              {{ store.isCancelling ? t('common.cancelling') : t('common.cancel') }}
             </button>
           </div>
         </div>
@@ -567,19 +652,19 @@ onUnmounted(() => {
       <div class="modal-box glass-panel-strong">
         <div class="flex items-center gap-2.5">
           <Scale class="h-5 w-5 shrink-0 text-primary" :stroke-width="1.75" />
-          <h3 class="text-lg font-bold">FFmpeg-Lizenzhinweis (LGPL)</h3>
+          <h3 class="text-lg font-bold">{{ t('common.licenseTitle') }}</h3>
         </div>
         <p class="py-4 text-sm leading-relaxed text-base-content/80">
-          {{ store.appInfo.ffmpegLicenseNotice }}
+          {{ translateBackendText(store.appInfo.ffmpegLicenseNotice) }}
         </p>
         <div class="modal-action">
           <form method="dialog">
-            <button type="submit" class="btn btn-sm">Schließen</button>
+            <button type="submit" class="btn btn-sm">{{ t('common.close') }}</button>
           </form>
         </div>
       </div>
       <form method="dialog" class="modal-backdrop">
-        <button type="submit">Schließen</button>
+        <button type="submit">{{ t('common.close') }}</button>
       </form>
     </dialog>
   </div>

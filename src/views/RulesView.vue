@@ -15,6 +15,7 @@ import {
   Volume2,
   Wand2,
 } from 'lucide-vue-next';
+import { useI18n } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import {
   createDefaultCutRules,
@@ -39,49 +40,63 @@ interface CategoryTab {
   icon: Component;
 }
 
-const CATEGORY_TABS: ReadonlyArray<CategoryTab> = [
-  { id: 'cut', label: 'Schnitt & Cutdown', icon: Scissors },
-  { id: 'audio', label: 'Audio & Sprache', icon: Volume2 },
-  { id: 'variety', label: 'Abwechslung', icon: Shuffle },
-  { id: 'music', label: 'J/L-Cuts, Musik & Beat-Sync', icon: Music },
-  { id: 'timeline', label: 'Timeline-Format', icon: Monitor },
-  { id: 'whisper', label: 'Whisper (V3)', icon: Captions },
-];
+const { locale, t } = useI18n();
 
-const RESOLUTION_PRESETS = [
+const categoryTabs = computed<ReadonlyArray<CategoryTab>>(() => [
+  { id: 'cut', label: t('rules.tabs.cut'), icon: Scissors },
+  { id: 'audio', label: t('rules.tabs.audio'), icon: Volume2 },
+  { id: 'variety', label: t('rules.tabs.variety'), icon: Shuffle },
+  { id: 'music', label: t('rules.tabs.music'), icon: Music },
+  { id: 'timeline', label: t('rules.tabs.timeline'), icon: Monitor },
+  { id: 'whisper', label: t('rules.tabs.whisper'), icon: Captions },
+]);
+
+const KNOWN_RESOLUTIONS = new Set<string>([
+  '3840x2160',
+  '2688x1512',
+  '2560x1440',
+  '1920x1080',
+  '1080x1920',
+  '2160x3840',
+]);
+
+const resolutionPresets = computed(() => [
   { value: '3840x2160', label: '3840 × 2160 (4K UHD 16:9)' },
   { value: '2688x1512', label: '2688 × 1512 (2.7K DJI 16:9)' },
   { value: '2560x1440', label: '2560 × 1440 (QHD 16:9)' },
   { value: '1920x1080', label: '1920 × 1080 (Full HD 16:9)' },
-  { value: '1080x1920', label: '1080 × 1920 (Full HD 9:16 Hochformat)' },
-  { value: '2160x3840', label: '2160 × 3840 (4K 9:16 Hochformat)' },
-] as const;
+  { value: '1080x1920', label: t('rules.timeline.resPortraitFhd') },
+  { value: '2160x3840', label: t('rules.timeline.resPortrait4k') },
+]);
 
-const KNOWN_RESOLUTIONS = new Set<string>(RESOLUTION_PRESETS.map((preset) => preset.value));
+function formatDecimal(value: number, digits: number): string {
+  const formatted = value.toFixed(digits);
+  return locale.value === 'de' ? formatted.replace('.', ',') : formatted;
+}
 
-const FPS_LABELS: Record<string, string> = {
-  '24000/1001': '23,976 fps',
+const fpsLabels = computed<Record<string, string>>(() => ({
+  '24000/1001': locale.value === 'de' ? '23,976 fps' : '23.976 fps',
   '24/1': '24 fps',
   '25/1': '25 fps',
-  '30000/1001': '29,97 fps',
+  '30000/1001': locale.value === 'de' ? '29,97 fps' : '29.97 fps',
   '30/1': '30 fps',
   '50/1': '50 fps',
-  '60000/1001': '59,94 fps',
+  '60000/1001': locale.value === 'de' ? '59,94 fps' : '59.94 fps',
   '60/1': '60 fps',
-};
+}));
 
-const VARIETY_PRESET_OPTIONS: ReadonlyArray<{ id: VarietyPreset; label: string }> = [
-  { id: 'calm', label: 'Ruhig' },
-  { id: 'balanced', label: 'Ausgewogen' },
-  { id: 'dynamic', label: 'Abwechslungsreich' },
-];
+const varietyPresetOptions = computed<ReadonlyArray<{ id: VarietyPreset; label: string }>>(() => [
+  { id: 'calm', label: t('rules.variety.presetCalm') },
+  { id: 'balanced', label: t('rules.variety.presetBalanced') },
+  { id: 'dynamic', label: t('rules.variety.presetDynamic') },
+]);
 
-const TARGET_DURATION_PRESETS: ReadonlyArray<{ mins: number; label: string }> = [
-  { mins: 3, label: '3 Min.' },
-  { mins: 5, label: '5 Min.' },
-  { mins: 15, label: '15 Min.' },
-  { mins: 30, label: '30 Min.' },
-];
+const targetDurationPresets = computed<ReadonlyArray<{ mins: number; label: string }>>(() => [
+  { mins: 3, label: t('rules.cut.targetDurationPresetLabel', { mins: 3 }) },
+  { mins: 5, label: t('rules.cut.targetDurationPresetLabel', { mins: 5 }) },
+  { mins: 15, label: t('rules.cut.targetDurationPresetLabel', { mins: 15 }) },
+  { mins: 30, label: t('rules.cut.targetDurationPresetLabel', { mins: 30 }) },
+]);
 
 const WHISPER_MODEL_LABELS: Record<WhisperModelSize, string> = {
   tiny: 'Tiny',
@@ -298,63 +313,68 @@ function applyVarietyPreset(preset: VarietyPreset): void {
 }
 
 const trimModeSummary = computed(() =>
-  rulesForm.trimMode === 'cleanEdges' ? 'Anfang & Ende säubern' : 'Bestes Fenster',
+  rulesForm.trimMode === 'cleanEdges'
+    ? t('rules.cut.trimModeCleanEdges')
+    : t('rules.cut.trimModeBestWindow'),
 );
 
 const targetDurationSummary = computed(() => {
   if (!targetDurationEnabled.value) {
-    return 'Aus';
+    return t('common.off');
   }
   const mins = Number(targetDurationMinsInput.value);
   if (!Number.isFinite(mins)) {
-    return 'Ungültig';
+    return t('common.invalid');
   }
-  const formatted = Number.isInteger(mins) ? String(mins) : mins.toFixed(1).replace('.', ',');
-  return `${formatted} Min.`;
+  const formatted = Number.isInteger(mins) ? String(mins) : formatDecimal(mins, 1);
+  return t('rules.cut.targetDurationPresetLabel', { mins: formatted });
 });
 
 const varietyPresetSummary = computed(() => {
   if (rulesForm.variety.preset === 'calm') {
-    return 'Ruhig';
+    return t('rules.variety.presetCalm');
   }
   if (rulesForm.variety.preset === 'dynamic') {
-    return 'Dynamisch';
+    return t('rules.variety.presetDynamicShort');
   }
-  return 'Ausgewogen';
+  return t('rules.variety.presetBalanced');
 });
 
 const jlCutsSummary = computed(() => {
   if (!rulesForm.jlCuts.enabled) {
-    return 'Aus';
+    return t('common.off');
   }
-  return `J ${Number(rulesForm.jlCuts.defaultJFrames)} / L ${Number(rulesForm.jlCuts.defaultLFrames)} Fr.`;
+  return t('rules.summary.jlCutsValue', {
+    j: Number(rulesForm.jlCuts.defaultJFrames),
+    l: Number(rulesForm.jlCuts.defaultLFrames),
+  });
 });
 
 const musicDuckingSummary = computed(() => {
   if (!rulesForm.music.enabled) {
-    return 'Aus';
+    return t('common.off');
   }
   if (!rulesForm.music.duckingEnabled) {
-    return 'Aktiv · Ducking aus';
+    return t('rules.summary.musicDuckingOff');
   }
-  return `Aktiv · Ducking ${Number(rulesForm.music.duckDb).toFixed(0)} dB`;
+  return t('rules.summary.musicDuckingOn', { db: Number(rulesForm.music.duckDb).toFixed(0) });
 });
 
 const beatSyncSummary = computed(() => {
   if (!rulesForm.music.enabled || !rulesForm.beatSyncEnabled) {
-    return 'Aus';
+    return t('common.off');
   }
-  const shift = Number(rulesForm.beatSyncMaxShiftSecs).toFixed(2).replace('.', ',');
-  return `Aktiv (±${shift} s)`;
+  const shift = formatDecimal(Number(rulesForm.beatSyncMaxShiftSecs), 2);
+  return t('rules.summary.beatSyncOn', { shift });
 });
 
 const whisperSummary = computed(() => {
   if (!rulesForm.whisper.enabled) {
-    return 'Aus';
+    return t('common.off');
   }
   const modelLabel = WHISPER_MODEL_LABELS[rulesForm.whisper.model] ?? rulesForm.whisper.model;
   const langLabel = rulesForm.whisper.language.toUpperCase();
-  return `Aktiv (${modelLabel} · ${langLabel})`;
+  return t('rules.summary.whisperOn', { model: modelLabel, lang: langLabel });
 });
 
 const isSelectedWhisperModelInstalled = computed(() =>
@@ -364,10 +384,8 @@ const isSelectedWhisperModelInstalled = computed(() =>
 const formatSummary = computed(() => {
   const fpsKey = `${timelineForm.fpsNum}/${timelineForm.fpsDen}`;
   const fpsLabel =
-    FPS_LABELS[fpsKey] ??
-    `${(Number(timelineForm.fpsNum) / Math.max(1, Number(timelineForm.fpsDen)))
-      .toFixed(2)
-      .replace('.', ',')} fps`;
+    fpsLabels.value[fpsKey] ??
+    `${formatDecimal(Number(timelineForm.fpsNum) / Math.max(1, Number(timelineForm.fpsDen)), 2)} fps`;
   return `${timelineForm.width}×${timelineForm.height} · ${fpsLabel} · FCPXML ${timelineForm.fcpxmlVersion}`;
 });
 
@@ -540,7 +558,7 @@ async function handleSave(): Promise<void> {
   store.clearStatus();
   const saved = await saveSettings();
   if (saved) {
-    store.setStatus('Schnittregeln und Timeline-Einstellungen wurden gespeichert.');
+    store.setStatus(t('rules.savedStatus'));
   }
 }
 
@@ -568,11 +586,10 @@ async function handleDownloadWhisperModel(): Promise<void> {
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div class="space-y-1">
         <h1 class="text-2xl font-semibold tracking-tight text-base-content">
-          Schnittregeln &amp; Format
+          {{ t('rules.title') }}
         </h1>
         <p class="text-sm text-base-content/70">
-          Trimm-Modus, Audio-Schutz, Abwechslung, Musik-Sync und Timeline-Export zentral
-          konfigurieren.
+          {{ t('rules.subtitle') }}
         </p>
       </div>
     </header>
@@ -584,8 +601,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
     >
       <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
       <span>
-        Kein Projekt geöffnet. Sie können die Standardwerte einsehen; zum Speichern legen oder
-        öffnen Sie bitte zuerst im Schritt „1. Projekt &amp; Import“ ein Projekt.
+        {{ t('rules.noProjectWarning') }}
       </span>
     </div>
 
@@ -597,10 +613,10 @@ async function handleDownloadWhisperModel(): Promise<void> {
         <div
           class="glass-panel flex flex-wrap gap-1.5 rounded-box p-1.5"
           role="tablist"
-          aria-label="Schnittregel-Kategorien"
+          :aria-label="t('rules.categoryTabsAria')"
         >
           <button
-            v-for="tab in CATEGORY_TABS"
+            v-for="tab in categoryTabs"
             :key="tab.id"
             type="button"
             role="tab"
@@ -619,7 +635,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <span
               v-if="hasCategoryError(tab.id)"
               class="h-2 w-2 rounded-full bg-warning"
-              aria-label="Validierungswarnung"
+              :aria-label="t('rules.validationWarningAria')"
             ></span>
           </button>
         </div>
@@ -634,24 +650,23 @@ async function handleDownloadWhisperModel(): Promise<void> {
           <template v-if="activeCategory === 'cut'">
             <div class="flex items-center gap-2.5">
               <Scissors class="h-5 w-5 text-primary" :stroke-width="1.75" />
-              <h2 class="text-lg font-semibold">Schnitt- &amp; Qualitätsregeln</h2>
+              <h2 class="text-lg font-semibold">{{ t('rules.cut.heading') }}</h2>
             </div>
 
             <fieldset class="fieldset min-w-0">
-              <legend class="fieldset-legend">Trimm-Modus</legend>
+              <legend class="fieldset-legend">{{ t('rules.cut.trimModeLegend') }}</legend>
               <select v-model="rulesForm.trimMode" class="select w-full" :disabled="store.isBusy">
-                <option value="cleanEdges">Anfang &amp; Ende säubern</option>
-                <option value="bestWindow">Bestes Fenster</option>
+                <option value="cleanEdges">{{ t('rules.cut.trimModeCleanEdges') }}</option>
+                <option value="bestWindow">{{ t('rules.cut.trimModeBestWindow') }}</option>
               </select>
               <p class="text-xs leading-relaxed text-base-content/70">
-                „Anfang &amp; Ende säubern“ behält den gesamten guten Clip; „Bestes Fenster“ wählt
-                den stärksten zusammenhängenden Ausschnitt.
+                {{ t('rules.cut.trimModeHint') }}
               </p>
             </fieldset>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">Min. Cliplänge (Sek.)</legend>
+                <legend class="fieldset-legend">{{ t('rules.cut.minClipLength') }}</legend>
                 <input
                   v-model.number="rulesForm.minClipDurationSecs"
                   type="number"
@@ -664,7 +679,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">Max. Cliplänge (Sek.)</legend>
+                <legend class="fieldset-legend">{{ t('rules.cut.maxClipLength') }}</legend>
                 <input
                   v-model.number="maxLengthInput"
                   type="number"
@@ -681,7 +696,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     class="toggle toggle-sm toggle-primary"
                     :disabled="store.isBusy"
                   />
-                  <span>Unbegrenzt</span>
+                  <span>{{ t('rules.cut.unlimited') }}</span>
                 </label>
               </fieldset>
             </div>
@@ -693,14 +708,18 @@ async function handleDownloadWhisperModel(): Promise<void> {
             >
               <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
               <span>
-                Die maximale Cliplänge darf nicht kleiner als die minimale Cliplänge sein.
+                {{ t('rules.cut.lengthValidationError') }}
               </span>
             </div>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <fieldset class="fieldset min-w-0">
                 <legend class="fieldset-legend">
-                  Min. Qualitäts-Score ({{ Number(rulesForm.minQualityScore).toFixed(2) }})
+                  {{
+                    t('rules.cut.minQualityScore', {
+                      score: formatDecimal(Number(rulesForm.minQualityScore), 2),
+                    })
+                  }}
                 </legend>
                 <input
                   v-model.number="rulesForm.minQualityScore"
@@ -712,20 +731,20 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   :disabled="store.isBusy"
                 />
                 <p class="text-xs text-base-content/70">
-                  Wertebereich 0,00 bis 1,00 (Standard: 0,35).
+                  {{ t('rules.cut.minQualityScoreHint') }}
                 </p>
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">Sortierung in der Timeline</legend>
+                <legend class="fieldset-legend">{{ t('rules.cut.sortOrderLegend') }}</legend>
                 <select
                   v-model="rulesForm.sortOrder"
                   class="select w-full"
                   :disabled="store.isBusy"
                 >
-                  <option value="chronological">Aufnahmezeit (chronologisch)</option>
-                  <option value="timelineOrder">Timeline-Reihenfolge (Resolve-Import)</option>
-                  <option value="score">Qualitäts-Score (absteigend)</option>
+                  <option value="chronological">{{ t('rules.cut.sortChronological') }}</option>
+                  <option value="timelineOrder">{{ t('rules.cut.sortTimelineOrder') }}</option>
+                  <option value="score">{{ t('rules.cut.sortScore') }}</option>
                 </select>
               </fieldset>
             </div>
@@ -733,10 +752,10 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <div class="divider my-0"></div>
 
             <fieldset class="fieldset min-w-0 space-y-3">
-              <legend class="fieldset-legend">Ziel-Gesamtlänge (Cutdown-Modus)</legend>
+              <legend class="fieldset-legend">{{ t('rules.cut.targetDurationLegend') }}</legend>
 
               <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                <span class="text-sm">Ziel-Gesamtlänge aktivieren (Cutdown)</span>
+                <span class="text-sm">{{ t('rules.cut.targetDurationToggle') }}</span>
                 <input
                   v-model="targetDurationEnabled"
                   type="checkbox"
@@ -750,9 +769,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 :class="{ 'opacity-55 transition-opacity': !targetDurationEnabled }"
               >
                 <div class="flex flex-wrap items-end justify-between gap-3">
-                  <div class="join" role="group" aria-label="Ziel-Dauer Presets">
+                  <div
+                    class="join"
+                    role="group"
+                    :aria-label="t('rules.cut.targetDurationPresetsAria')"
+                  >
                     <button
-                      v-for="preset in TARGET_DURATION_PRESETS"
+                      v-for="preset in targetDurationPresets"
                       :key="preset.mins"
                       type="button"
                       class="btn btn-sm join-item"
@@ -772,7 +795,9 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   </div>
 
                   <fieldset class="fieldset min-w-0 flex-1 sm:max-w-44">
-                    <legend class="fieldset-legend">Ziel-Dauer (Min.)</legend>
+                    <legend class="fieldset-legend">
+                      {{ t('rules.cut.targetDurationInputLegend') }}
+                    </legend>
                     <input
                       v-model.number="targetDurationMinsInput"
                       type="number"
@@ -792,14 +817,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 >
                   <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
                   <span>
-                    Bitte geben Sie eine gültige Ziel-Dauer zwischen 0,5 und 240 Minuten ein.
+                    {{ t('rules.cut.targetDurationValidationError') }}
                   </span>
                 </div>
 
                 <p class="text-xs leading-relaxed text-base-content/70">
-                  Dünnt den Schnittplan hybrid und proportional pro Tag/Ort auf die gewünschte
-                  Ziel-Dauer aus. Favoriten und gesperrte Clips bleiben geschützt; erkannte Sprache
-                  wird niemals abgeschnitten.
+                  {{ t('rules.cut.targetDurationHint') }}
                 </p>
               </div>
             </fieldset>
@@ -809,14 +832,14 @@ async function handleDownloadWhisperModel(): Promise<void> {
           <template v-else-if="activeCategory === 'audio'">
             <div class="flex items-center gap-2.5">
               <Volume2 class="h-5 w-5 text-primary" :stroke-width="1.75" />
-              <h2 class="text-lg font-semibold">Audio-Trimmen &amp; O-Ton-Normalisierung</h2>
+              <h2 class="text-lg font-semibold">{{ t('rules.audio.heading') }}</h2>
             </div>
 
             <fieldset class="fieldset min-w-0 space-y-2">
-              <legend class="fieldset-legend">Audio-bewusstes Trimmen</legend>
+              <legend class="fieldset-legend">{{ t('rules.audio.audioTrimLegend') }}</legend>
 
               <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                <span class="text-sm">Audio-Analyse beim Trimmen berücksichtigen</span>
+                <span class="text-sm">{{ t('rules.audio.audioTrimToggle') }}</span>
                 <input
                   v-model="rulesForm.audioTrim.enabled"
                   type="checkbox"
@@ -830,7 +853,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 :class="{ 'opacity-55 transition-opacity': !rulesForm.audioTrim.enabled }"
               >
                 <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                  <span class="text-sm">Sprache schützen (nicht in Kommentare schneiden)</span>
+                  <span class="text-sm">{{ t('rules.audio.protectSpeech') }}</span>
                   <input
                     v-model="rulesForm.audioTrim.protectSpeech"
                     type="checkbox"
@@ -840,7 +863,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 </label>
 
                 <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                  <span class="text-sm">End-Klicks entfernen (Kamera-Stopp-Geräusch)</span>
+                  <span class="text-sm">{{ t('rules.audio.removeEndClicks') }}</span>
                   <input
                     v-model="rulesForm.audioTrim.removeEndClicks"
                     type="checkbox"
@@ -851,7 +874,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
 
                 <div class="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
                   <fieldset class="fieldset min-w-0">
-                    <legend class="fieldset-legend">Sprach-Vorlauf (Sek.)</legend>
+                    <legend class="fieldset-legend">{{ t('rules.audio.speechPreRoll') }}</legend>
                     <input
                       v-model.number="rulesForm.audioTrim.speechPreRollSecs"
                       type="number"
@@ -861,11 +884,15 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       class="input w-full"
                       :disabled="store.isBusy || !rulesForm.audioTrim.enabled"
                     />
-                    <p class="text-xs text-base-content/70">Standard: 1,0 s vor Sprache.</p>
+                    <p class="text-xs text-base-content/70">
+                      {{ t('rules.audio.speechPreRollHint') }}
+                    </p>
                   </fieldset>
 
                   <fieldset class="fieldset min-w-0">
-                    <legend class="fieldset-legend">Suchfenster am Clip-Anfang (Sek.)</legend>
+                    <legend class="fieldset-legend">
+                      {{ t('rules.audio.speechSearchWindow') }}
+                    </legend>
                     <input
                       v-model.number="rulesForm.audioTrim.speechSearchWindowSecs"
                       type="number"
@@ -875,7 +902,9 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       class="input w-full"
                       :disabled="store.isBusy || !rulesForm.audioTrim.enabled"
                     />
-                    <p class="text-xs text-base-content/70">Standard: erste 6,0 s.</p>
+                    <p class="text-xs text-base-content/70">
+                      {{ t('rules.audio.speechSearchWindowHint') }}
+                    </p>
                   </fieldset>
                 </div>
               </div>
@@ -884,10 +913,10 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <div class="divider my-0"></div>
 
             <fieldset class="fieldset min-w-0 space-y-3">
-              <legend class="fieldset-legend">O-Ton-Normalisierung</legend>
+              <legend class="fieldset-legend">{{ t('rules.audio.normalizationLegend') }}</legend>
 
               <label class="flex cursor-pointer items-center justify-between gap-4">
-                <span class="text-sm">O-Ton-Pegel zwischen Clips angleichen</span>
+                <span class="text-sm">{{ t('rules.audio.normalizationToggle') }}</span>
                 <input
                   v-model="rulesForm.audioNormalization.enabled"
                   type="checkbox"
@@ -903,7 +932,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 }"
               >
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Zielpegel (dBFS)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.audio.targetRms') }}</legend>
                   <input
                     v-model.number="rulesForm.audioNormalization.targetRmsDb"
                     type="number"
@@ -913,11 +942,11 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     class="input w-full"
                     :disabled="store.isBusy || !rulesForm.audioNormalization.enabled"
                   />
-                  <p class="text-xs text-base-content/70">Empfohlen: -18 dB.</p>
+                  <p class="text-xs text-base-content/70">{{ t('rules.audio.targetRmsHint') }}</p>
                 </fieldset>
 
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Max. Verstärkung / Gain (dB)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.audio.maxGain') }}</legend>
                   <input
                     v-model.number="rulesForm.audioNormalization.maxGainDb"
                     type="number"
@@ -928,7 +957,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     :disabled="store.isBusy || !rulesForm.audioNormalization.enabled"
                   />
                   <p class="text-xs text-base-content/70">
-                    Begrenzt Grundrauschen (Standard: 15 dB).
+                    {{ t('rules.audio.maxGainHint') }}
                   </p>
                 </fieldset>
               </div>
@@ -940,11 +969,11 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2.5">
                 <Shuffle class="h-5 w-5 text-primary" :stroke-width="1.75" />
-                <h2 class="text-lg font-semibold">Abwechslungsregeln (V2)</h2>
+                <h2 class="text-lg font-semibold">{{ t('rules.variety.heading') }}</h2>
               </div>
-              <div class="join" role="group" aria-label="Abwechslungs-Preset">
+              <div class="join" role="group" :aria-label="t('rules.variety.presetGroupAria')">
                 <button
-                  v-for="option in VARIETY_PRESET_OPTIONS"
+                  v-for="option in varietyPresetOptions"
                   :key="option.id"
                   type="button"
                   class="btn btn-sm join-item"
@@ -965,7 +994,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
               <fieldset class="fieldset min-w-0">
                 <legend class="fieldset-legend flex w-full items-center justify-between gap-2">
-                  <span>Visuelle Ähnlichkeit vermeiden</span>
+                  <span>{{ t('rules.variety.similarityWeight') }}</span>
                   <span class="font-mono text-xs text-primary tabular-nums">
                     {{ Math.round(Number(rulesForm.variety.similarityWeight) * 100) }} %
                   </span>
@@ -980,13 +1009,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   :disabled="store.isBusy"
                 />
                 <p class="text-xs leading-relaxed text-base-content/70">
-                  Vermeidet direkt aufeinanderfolgende Clips mit sehr ähnlichem Bildinhalt.
+                  {{ t('rules.variety.similarityWeightHint') }}
                 </p>
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
                 <legend class="fieldset-legend flex w-full items-center justify-between gap-2">
-                  <span>Ruhe / Bewegung wechseln</span>
+                  <span>{{ t('rules.variety.motionAlternationWeight') }}</span>
                   <span class="font-mono text-xs text-accent tabular-nums">
                     {{ Math.round(Number(rulesForm.variety.motionAlternationWeight) * 100) }} %
                   </span>
@@ -1001,13 +1030,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   :disabled="store.isBusy"
                 />
                 <p class="text-xs leading-relaxed text-base-content/70">
-                  Wechselt gezielt zwischen ruhigen Aufnahmen und dynamischen Bewegungen ab.
+                  {{ t('rules.variety.motionAlternationWeightHint') }}
                 </p>
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
                 <legend class="fieldset-legend">
-                  Max. Clips gleicher Kamera &amp; Ort in Folge
+                  {{ t('rules.variety.maxConsecutiveSameCamera') }}
                 </legend>
                 <input
                   v-model.number="rulesForm.variety.maxConsecutiveSameCameraLocation"
@@ -1019,12 +1048,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   :disabled="store.isBusy"
                 />
                 <p class="text-xs leading-relaxed text-base-content/70">
-                  Begrenzt Serien aus derselben Kamera am selben Aufnahmeort (Standard: 2).
+                  {{ t('rules.variety.maxConsecutiveSameCameraHint') }}
                 </p>
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">Serien-Ausdünnung (Sek.)</legend>
+                <legend class="fieldset-legend">{{ t('rules.variety.burstWindow') }}</legend>
                 <input
                   v-model.number="rulesForm.variety.burstWindowSecs"
                   type="number"
@@ -1035,14 +1064,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   :disabled="store.isBusy"
                 />
                 <p class="text-xs leading-relaxed text-base-content/70">
-                  Dünnt schnell hintereinander aufgenommene Serien-Clips innerhalb dieses
-                  Zeitfensters auf die stärksten Aufnahmen aus (0 = aus).
+                  {{ t('rules.variety.burstWindowHint') }}
                 </p>
               </fieldset>
             </div>
 
             <label class="flex cursor-pointer items-center justify-between gap-4 pt-1">
-              <span class="text-sm">Drohne / Weitwinkel bei Ortswechsel bevorzugen</span>
+              <span class="text-sm">{{ t('rules.variety.preferWideOnLocationChange') }}</span>
               <input
                 v-model="rulesForm.variety.preferWideOnLocationChange"
                 type="checkbox"
@@ -1056,15 +1084,15 @@ async function handleDownloadWhisperModel(): Promise<void> {
           <template v-else-if="activeCategory === 'music'">
             <div class="flex items-center gap-2.5">
               <Music class="h-5 w-5 text-primary" :stroke-width="1.75" />
-              <h2 class="text-lg font-semibold">J/L-Cuts, Musik &amp; Beat-Sync</h2>
+              <h2 class="text-lg font-semibold">{{ t('rules.music.heading') }}</h2>
             </div>
 
             <!-- J/L-Cuts & Audio-Fades -->
             <fieldset class="fieldset min-w-0 space-y-3">
-              <legend class="fieldset-legend">J/L-Cuts &amp; Audio-Fades</legend>
+              <legend class="fieldset-legend">{{ t('rules.music.jlCutsLegend') }}</legend>
 
               <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                <span class="text-sm">J/L-Cuts automatisch setzen</span>
+                <span class="text-sm">{{ t('rules.music.jlCutsToggle') }}</span>
                 <input
                   v-model="rulesForm.jlCuts.enabled"
                   type="checkbox"
@@ -1078,7 +1106,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   class="fieldset min-w-0"
                   :class="{ 'opacity-55 transition-opacity': !rulesForm.jlCuts.enabled }"
                 >
-                  <legend class="fieldset-legend">Standard J-Cut (Frames)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.music.defaultJFrames') }}</legend>
                   <input
                     v-model.number="rulesForm.jlCuts.defaultJFrames"
                     type="number"
@@ -1089,7 +1117,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     :disabled="store.isBusy || !rulesForm.jlCuts.enabled"
                   />
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Ton des nächsten Clips läuft vor dem Bildschnitt an (0–60 Frames).
+                    {{ t('rules.music.defaultJFramesHint') }}
                   </p>
                 </fieldset>
 
@@ -1097,7 +1125,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   class="fieldset min-w-0"
                   :class="{ 'opacity-55 transition-opacity': !rulesForm.jlCuts.enabled }"
                 >
-                  <legend class="fieldset-legend">Standard L-Cut (Frames)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.music.defaultLFrames') }}</legend>
                   <input
                     v-model.number="rulesForm.jlCuts.defaultLFrames"
                     type="number"
@@ -1108,12 +1136,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     :disabled="store.isBusy || !rulesForm.jlCuts.enabled"
                   />
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Ton des vorherigen Clips läuft über den Bildschnitt weiter (0–60 Frames).
+                    {{ t('rules.music.defaultLFramesHint') }}
                   </p>
                 </fieldset>
 
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Anti-Klick-Fade (Frames)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.music.fadeFrames') }}</legend>
                   <input
                     v-model.number="rulesForm.jlCuts.fadeFrames"
                     type="number"
@@ -1124,7 +1152,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     :disabled="store.isBusy"
                   />
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Kurze Audio-Blende an jedem Schnitt gegen Knackgeräusche (0–15 Frames).
+                    {{ t('rules.music.fadeFramesHint') }}
                   </p>
                 </fieldset>
               </div>
@@ -1134,10 +1162,10 @@ async function handleDownloadWhisperModel(): Promise<void> {
 
             <!-- Musikspur & Automatisches Ducking -->
             <fieldset class="fieldset min-w-0 space-y-4">
-              <legend class="fieldset-legend">Musikspur &amp; Automatisches Ducking</legend>
+              <legend class="fieldset-legend">{{ t('rules.music.musicDuckingLegend') }}</legend>
 
               <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                <span class="text-sm">Musikspur aktivieren</span>
+                <span class="text-sm">{{ t('rules.music.musicToggle') }}</span>
                 <input
                   v-model="rulesForm.music.enabled"
                   type="checkbox"
@@ -1152,7 +1180,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               >
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <fieldset class="fieldset min-w-0">
-                    <legend class="fieldset-legend">Einblenden (Sek.)</legend>
+                    <legend class="fieldset-legend">{{ t('rules.music.fadeIn') }}</legend>
                     <input
                       v-model.number="rulesForm.music.fadeInSecs"
                       type="number"
@@ -1162,11 +1190,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       class="input w-full"
                       :disabled="store.isBusy || !rulesForm.music.enabled"
                     />
-                    <p class="text-xs leading-relaxed text-base-content/70">Standard: 1,5 s.</p>
+                    <p class="text-xs leading-relaxed text-base-content/70">
+                      {{ t('rules.music.fadeInHint') }}
+                    </p>
                   </fieldset>
 
                   <fieldset class="fieldset min-w-0">
-                    <legend class="fieldset-legend">Ausblenden (Sek.)</legend>
+                    <legend class="fieldset-legend">{{ t('rules.music.fadeOut') }}</legend>
                     <input
                       v-model.number="rulesForm.music.fadeOutSecs"
                       type="number"
@@ -1176,11 +1206,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       class="input w-full"
                       :disabled="store.isBusy || !rulesForm.music.enabled"
                     />
-                    <p class="text-xs leading-relaxed text-base-content/70">Standard: 2,0 s.</p>
+                    <p class="text-xs leading-relaxed text-base-content/70">
+                      {{ t('rules.music.fadeOutHint') }}
+                    </p>
                   </fieldset>
 
                   <fieldset class="fieldset min-w-0">
-                    <legend class="fieldset-legend">Crossfade zwischen Tracks (Sek.)</legend>
+                    <legend class="fieldset-legend">{{ t('rules.music.crossfade') }}</legend>
                     <input
                       v-model.number="rulesForm.music.crossfadeSecs"
                       type="number"
@@ -1191,12 +1223,14 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       :disabled="store.isBusy || !rulesForm.music.enabled"
                     />
                     <p class="text-xs leading-relaxed text-base-content/70">
-                      Überblendung aufeinanderfolgender Musiktitel.
+                      {{ t('rules.music.crossfadeHint') }}
                     </p>
                   </fieldset>
 
                   <fieldset class="fieldset min-w-0">
-                    <legend class="fieldset-legend">Clip-Ton ohne Sprache (dB)</legend>
+                    <legend class="fieldset-legend">
+                      {{ t('rules.music.nonSpeechClipGain') }}
+                    </legend>
                     <input
                       v-model.number="rulesForm.music.nonSpeechClipGainDb"
                       type="number"
@@ -1207,13 +1241,13 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       :disabled="store.isBusy || !rulesForm.music.enabled"
                     />
                     <p class="text-xs leading-relaxed text-base-content/70">
-                      Pegel für Clips ohne Sprache bei aktiver Musik (-60 bis 0 dB).
+                      {{ t('rules.music.nonSpeechClipGainHint') }}
                     </p>
                   </fieldset>
                 </div>
 
                 <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                  <span class="text-sm">Automatisches Ducking bei Sprache</span>
+                  <span class="text-sm">{{ t('rules.music.duckingToggle') }}</span>
                   <input
                     v-model="rulesForm.music.duckingEnabled"
                     type="checkbox"
@@ -1232,7 +1266,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               >
                 <fieldset class="fieldset min-w-0">
                   <legend class="fieldset-legend flex w-full items-center justify-between gap-2">
-                    <span>Ducking-Absenkung (dB)</span>
+                    <span>{{ t('rules.music.duckDb') }}</span>
                     <span class="font-mono text-xs text-primary tabular-nums">
                       {{ Number(rulesForm.music.duckDb).toFixed(0) }} dB
                     </span>
@@ -1249,18 +1283,18 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     "
                   />
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Senkt die Musik bei erkannter Sprache ab (-36 bis 0 dB, Standard: -18 dB).
+                    {{ t('rules.music.duckDbHint') }}
                   </p>
                 </fieldset>
 
                 <details class="collapse collapse-arrow border border-base-300 bg-base-100/70">
                   <summary class="collapse-title py-2.5 text-sm font-medium">
-                    Erweiterte Ducking-Feineinstellung (Vorlauf, Nachlauf, Rampe, Lücken)
+                    {{ t('rules.music.advancedDuckingTitle') }}
                   </summary>
                   <div class="collapse-content pt-1">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                       <fieldset class="fieldset min-w-0">
-                        <legend class="fieldset-legend">Vorlauf / Lead-In (Sek.)</legend>
+                        <legend class="fieldset-legend">{{ t('rules.music.duckLeadIn') }}</legend>
                         <input
                           v-model.number="rulesForm.music.duckLeadInSecs"
                           type="number"
@@ -1275,12 +1309,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
                           "
                         />
                         <p class="text-xs leading-relaxed text-base-content/70">
-                          Beginnt Absenkung vor Sprachbeginn.
+                          {{ t('rules.music.duckLeadInHint') }}
                         </p>
                       </fieldset>
 
                       <fieldset class="fieldset min-w-0">
-                        <legend class="fieldset-legend">Nachlauf / Hold-Out (Sek.)</legend>
+                        <legend class="fieldset-legend">{{ t('rules.music.duckHoldOut') }}</legend>
                         <input
                           v-model.number="rulesForm.music.duckHoldOutSecs"
                           type="number"
@@ -1295,12 +1329,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
                           "
                         />
                         <p class="text-xs leading-relaxed text-base-content/70">
-                          Hält Musik nach Sprachende kurz leise.
+                          {{ t('rules.music.duckHoldOutHint') }}
                         </p>
                       </fieldset>
 
                       <fieldset class="fieldset min-w-0">
-                        <legend class="fieldset-legend">Rampenlänge (Sek.)</legend>
+                        <legend class="fieldset-legend">{{ t('rules.music.duckRamp') }}</legend>
                         <input
                           v-model.number="rulesForm.music.duckRampSecs"
                           type="number"
@@ -1315,12 +1349,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
                           "
                         />
                         <p class="text-xs leading-relaxed text-base-content/70">
-                          Übergangszeit beim Ab- und Aufblenden.
+                          {{ t('rules.music.duckRampHint') }}
                         </p>
                       </fieldset>
 
                       <fieldset class="fieldset min-w-0">
-                        <legend class="fieldset-legend">Lücken überbrücken (Sek.)</legend>
+                        <legend class="fieldset-legend">{{ t('rules.music.gapBridge') }}</legend>
                         <input
                           v-model.number="rulesForm.music.gapBridgeSecs"
                           type="number"
@@ -1335,7 +1369,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                           "
                         />
                         <p class="text-xs leading-relaxed text-base-content/70">
-                          Kurze Sprechpausen bleiben geduckt ohne Pumpen.
+                          {{ t('rules.music.gapBridgeHint') }}
                         </p>
                       </fieldset>
                     </div>
@@ -1347,7 +1381,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
 
               <div :class="{ 'opacity-55 transition-opacity': !rulesForm.music.enabled }">
                 <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                  <span class="text-sm">Schnitte automatisch auf Musik-Beats ausrichten</span>
+                  <span class="text-sm">{{ t('rules.music.beatSyncToggle') }}</span>
                   <input
                     v-model="rulesForm.beatSyncEnabled"
                     type="checkbox"
@@ -1364,7 +1398,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 }"
               >
                 <fieldset class="fieldset min-w-0 sm:max-w-xs">
-                  <legend class="fieldset-legend">Max. Beat-Versatz (Sek.)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.music.beatSyncMaxShift') }}</legend>
                   <input
                     v-model.number="rulesForm.beatSyncMaxShiftSecs"
                     type="number"
@@ -1377,10 +1411,11 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     "
                   />
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Richtet Schnittgrenzen innerhalb von ±{{
-                      Number(rulesForm.beatSyncMaxShiftSecs).toFixed(2).replace('.', ',')
+                    {{
+                      t('rules.music.beatSyncMaxShiftHint', {
+                        shift: formatDecimal(Number(rulesForm.beatSyncMaxShiftSecs), 2),
+                      })
                     }}
-                    s am nächstgelegenen Musik-Beat aus, ohne erkannte Sprache abzuschneiden.
                   </p>
                 </fieldset>
               </div>
@@ -1391,41 +1426,41 @@ async function handleDownloadWhisperModel(): Promise<void> {
           <template v-else-if="activeCategory === 'timeline'">
             <div class="flex items-center gap-2.5">
               <Monitor class="h-5 w-5 text-primary" :stroke-width="1.75" />
-              <h2 class="text-lg font-semibold">Timeline- &amp; FCPXML-Einstellungen</h2>
+              <h2 class="text-lg font-semibold">{{ t('rules.timeline.heading') }}</h2>
             </div>
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">Timeline-FPS</legend>
+                <legend class="fieldset-legend">{{ t('rules.timeline.fpsLegend') }}</legend>
                 <select v-model="fpsPreset" class="select w-full" :disabled="store.isBusy">
-                  <option value="24000/1001">23,976 fps</option>
-                  <option value="24/1">24 fps</option>
-                  <option value="25/1">25 fps (PAL / EU)</option>
-                  <option value="30000/1001">29,97 fps</option>
-                  <option value="30/1">30 fps</option>
-                  <option value="50/1">50 fps</option>
-                  <option value="60000/1001">59,94 fps</option>
-                  <option value="60/1">60 fps</option>
+                  <option value="24000/1001">{{ fpsLabels['24000/1001'] }}</option>
+                  <option value="24/1">{{ fpsLabels['24/1'] }}</option>
+                  <option value="25/1">{{ t('rules.timeline.fps25Pal') }}</option>
+                  <option value="30000/1001">{{ fpsLabels['30000/1001'] }}</option>
+                  <option value="30/1">{{ fpsLabels['30/1'] }}</option>
+                  <option value="50/1">{{ fpsLabels['50/1'] }}</option>
+                  <option value="60000/1001">{{ fpsLabels['60000/1001'] }}</option>
+                  <option value="60/1">{{ fpsLabels['60/1'] }}</option>
                 </select>
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">Auflösung</legend>
+                <legend class="fieldset-legend">{{ t('rules.timeline.resolutionLegend') }}</legend>
                 <select v-model="resolutionPreset" class="select w-full" :disabled="store.isBusy">
                   <option
-                    v-for="preset in RESOLUTION_PRESETS"
+                    v-for="preset in resolutionPresets"
                     :key="preset.value"
                     :value="preset.value"
                   >
                     {{ preset.label }}
                   </option>
-                  <option value="custom">Benutzerdefiniert…</option>
+                  <option value="custom">{{ t('rules.timeline.resCustom') }}</option>
                 </select>
 
                 <div v-if="isCustomResolution" class="mt-2 grid grid-cols-2 gap-2">
                   <div>
                     <label for="custom-width" class="mb-1 block text-xs text-base-content/70">
-                      Breite (px)
+                      {{ t('rules.timeline.customWidth') }}
                     </label>
                     <input
                       id="custom-width"
@@ -1440,7 +1475,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                   </div>
                   <div>
                     <label for="custom-height" class="mb-1 block text-xs text-base-content/70">
-                      Höhe (px)
+                      {{ t('rules.timeline.customHeight') }}
                     </label>
                     <input
                       id="custom-height"
@@ -1456,18 +1491,20 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 </div>
 
                 <p v-if="hasOddResolutionWarning" class="mt-1 text-xs text-warning">
-                  Für optimale Codec-Kompatibilität werden gerade Pixelwerte empfohlen.
+                  {{ t('rules.timeline.oddResolutionWarning') }}
                 </p>
               </fieldset>
 
               <fieldset class="fieldset min-w-0">
-                <legend class="fieldset-legend">FCPXML-Version</legend>
+                <legend class="fieldset-legend">
+                  {{ t('rules.timeline.fcpxmlVersionLegend') }}
+                </legend>
                 <select
                   v-model="timelineForm.fcpxmlVersion"
                   class="select w-full"
                   :disabled="store.isBusy"
                 >
-                  <option value="1.9">FCPXML 1.9 (DaVinci Resolve 21)</option>
+                  <option value="1.9">{{ t('rules.timeline.fcpxml19') }}</option>
                   <option value="1.10">FCPXML 1.10</option>
                   <option value="1.11">FCPXML 1.11</option>
                 </select>
@@ -1481,8 +1518,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             >
               <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
               <span>
-                Bitte geben Sie gültige ganzzahlige Pixelwerte zwischen 16 und 15360 für Breite und
-                Höhe ein.
+                {{ t('rules.timeline.resolutionValidationError') }}
               </span>
             </div>
           </template>
@@ -1492,26 +1528,26 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2.5">
                 <Captions class="h-5 w-5 text-primary" :stroke-width="1.75" />
-                <h2 class="text-lg font-semibold">Lokales Whisper (V3)</h2>
+                <h2 class="text-lg font-semibold">{{ t('rules.whisper.heading') }}</h2>
               </div>
               <span
                 v-if="store.whisperStatus?.binaryAvailable"
                 class="badge badge-success badge-soft gap-1.5"
               >
                 <CheckCircle2 class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-                whisper-cli bereit
+                {{ t('rules.whisper.binaryReady') }}
               </span>
               <span v-else class="badge badge-warning badge-soft gap-1.5">
                 <AlertTriangle class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-                whisper-cli nicht erkannt — bitte im Sidecar-Ordner oder PATH installieren
+                {{ t('rules.whisper.binaryMissing') }}
               </span>
             </div>
 
             <fieldset class="fieldset min-w-0 space-y-3">
-              <legend class="fieldset-legend">Lokale Spracherkennung (whisper.cpp)</legend>
+              <legend class="fieldset-legend">{{ t('rules.whisper.localSpeechLegend') }}</legend>
 
               <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                <span class="text-sm font-medium">Lokale Whisper-Transkription aktivieren</span>
+                <span class="text-sm font-medium">{{ t('rules.whisper.enableToggle') }}</span>
                 <input
                   v-model="rulesForm.whisper.enabled"
                   type="checkbox"
@@ -1522,23 +1558,23 @@ async function handleDownloadWhisperModel(): Promise<void> {
 
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Whisper-Sprachmodell</legend>
+                  <legend class="fieldset-legend">{{ t('rules.whisper.modelLegend') }}</legend>
                   <div class="flex flex-wrap items-center gap-2">
                     <select
                       v-model="rulesForm.whisper.model"
                       class="select min-w-0 flex-1"
                       :disabled="store.isBusy"
                     >
-                      <option value="tiny">Tiny (~75 MB · sehr schnell)</option>
-                      <option value="base">Base (~142 MB · empfohlen)</option>
-                      <option value="small">Small (~466 MB · hohe Genauigkeit)</option>
+                      <option value="tiny">{{ t('rules.whisper.modelTiny') }}</option>
+                      <option value="base">{{ t('rules.whisper.modelBase') }}</option>
+                      <option value="small">{{ t('rules.whisper.modelSmall') }}</option>
                     </select>
                     <span
                       v-if="isSelectedWhisperModelInstalled"
                       class="badge badge-success badge-soft shrink-0 gap-1"
                     >
                       <CheckCircle2 class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-                      Installiert
+                      {{ t('rules.whisper.installed') }}
                     </span>
                     <button
                       v-else
@@ -1548,29 +1584,27 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       @click="handleDownloadWhisperModel"
                     >
                       <Download class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-                      Modell herunterladen
+                      {{ t('rules.whisper.downloadModel') }}
                     </button>
                   </div>
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Lokale GGML-Modelle werden einmalig heruntergeladen und vollständig offline
-                    ausgeführt.
+                    {{ t('rules.whisper.modelHint') }}
                   </p>
                 </fieldset>
 
                 <fieldset class="fieldset min-w-0">
-                  <legend class="fieldset-legend">Sprache</legend>
+                  <legend class="fieldset-legend">{{ t('rules.whisper.languageLegend') }}</legend>
                   <select
                     v-model="rulesForm.whisper.language"
                     class="select w-full"
                     :disabled="store.isBusy"
                   >
-                    <option value="auto">Automatisch erkennen</option>
-                    <option value="de">Deutsch</option>
-                    <option value="en">Englisch</option>
+                    <option value="auto">{{ t('rules.whisper.langAuto') }}</option>
+                    <option value="de">{{ t('rules.whisper.langDe') }}</option>
+                    <option value="en">{{ t('rules.whisper.langEn') }}</option>
                   </select>
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Eine feste Sprache erhöht Erkennungsgenauigkeit und Geschwindigkeit bei
-                    einsprachigen Projekten.
+                    {{ t('rules.whisper.languageHint') }}
                   </p>
                 </fieldset>
               </div>
@@ -1579,14 +1613,16 @@ async function handleDownloadWhisperModel(): Promise<void> {
             <div class="divider my-0"></div>
 
             <fieldset class="fieldset min-w-0 space-y-3">
-              <legend class="fieldset-legend">Füllwörter &amp; Sprechpausen</legend>
+              <legend class="fieldset-legend">
+                {{ t('rules.whisper.fillersAndPausesLegend') }}
+              </legend>
 
               <div
                 class="space-y-3"
                 :class="{ 'opacity-55 transition-opacity': !rulesForm.whisper.enabled }"
               >
                 <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                  <span class="text-sm">Füllwörter („ähm“, „öhm“) erkennen</span>
+                  <span class="text-sm">{{ t('rules.whisper.removeFillers') }}</span>
                   <input
                     v-model="rulesForm.whisper.removeFillers"
                     type="checkbox"
@@ -1596,7 +1632,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                 </label>
 
                 <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-                  <span class="text-sm">Lange Sprechpausen entfernen</span>
+                  <span class="text-sm">{{ t('rules.whisper.removeLongPauses') }}</span>
                   <input
                     v-model="rulesForm.whisper.removeLongPauses"
                     type="checkbox"
@@ -1612,7 +1648,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                       !rulesForm.whisper.enabled || !rulesForm.whisper.removeLongPauses,
                   }"
                 >
-                  <legend class="fieldset-legend">Max. Pause (Sek.)</legend>
+                  <legend class="fieldset-legend">{{ t('rules.whisper.maxPauseLegend') }}</legend>
                   <input
                     v-model.number="rulesForm.whisper.maxPauseSecs"
                     type="number"
@@ -1627,8 +1663,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
                     "
                   />
                   <p class="text-xs leading-relaxed text-base-content/70">
-                    Pausen über diesem Schwellenwert (0,3–5,0 s, Standard: 1,2 s) werden als kürzbar
-                    markiert.
+                    {{ t('rules.whisper.maxPauseHint') }}
                   </p>
                 </fieldset>
               </div>
@@ -1642,19 +1677,19 @@ async function handleDownloadWhisperModel(): Promise<void> {
         <div class="glass-panel-strong space-y-4 rounded-box p-5">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-base font-semibold tracking-tight text-base-content">
-              Live-Zusammenfassung &amp; Aktionen
+              {{ t('rules.summary.title') }}
             </h2>
           </div>
 
           <!-- Live Key/Value Summary -->
           <dl class="divide-y divide-base-content/10 text-sm tabular-nums">
             <div class="flex items-center justify-between gap-3 py-2 first:pt-0">
-              <dt class="text-base-content/65">Trimm-Modus</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.trimMode') }}</dt>
               <dd class="text-right font-medium text-base-content">{{ trimModeSummary }}</dd>
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2">
-              <dt class="text-base-content/65">Ziel-Gesamtlänge</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.targetDuration') }}</dt>
               <dd
                 class="text-right font-medium"
                 :class="targetDurationEnabled ? 'text-primary' : 'text-base-content/60'"
@@ -1664,12 +1699,12 @@ async function handleDownloadWhisperModel(): Promise<void> {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2">
-              <dt class="text-base-content/65">Abwechslungs-Preset</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.varietyPreset') }}</dt>
               <dd class="text-right font-medium text-base-content">{{ varietyPresetSummary }}</dd>
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2">
-              <dt class="text-base-content/65">J/L-Cuts</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.jlCuts') }}</dt>
               <dd
                 class="text-right font-medium"
                 :class="rulesForm.jlCuts.enabled ? 'text-base-content' : 'text-base-content/60'"
@@ -1679,7 +1714,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2">
-              <dt class="text-base-content/65">Musik &amp; Ducking</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.musicDucking') }}</dt>
               <dd
                 class="text-right font-medium"
                 :class="rulesForm.music.enabled ? 'text-base-content' : 'text-base-content/60'"
@@ -1689,7 +1724,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2">
-              <dt class="text-base-content/65">Beat-Sync</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.beatSync') }}</dt>
               <dd
                 class="text-right font-medium"
                 :class="
@@ -1703,7 +1738,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2">
-              <dt class="text-base-content/65">Whisper</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.whisper') }}</dt>
               <dd
                 class="text-right font-medium"
                 :class="rulesForm.whisper.enabled ? 'text-primary' : 'text-base-content/60'"
@@ -1713,7 +1748,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2 last:pb-0">
-              <dt class="text-base-content/65">Format</dt>
+              <dt class="text-base-content/65">{{ t('rules.summary.format') }}</dt>
               <dd class="text-right font-mono text-xs font-medium text-base-content">
                 {{ formatSummary }}
               </dd>
@@ -1728,7 +1763,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               class="alert alert-warning alert-soft py-2.5 text-xs"
             >
               <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
-              <span>Max. Cliplänge darf nicht kleiner als Min. Cliplänge sein.</span>
+              <span>{{ t('rules.cut.lengthValidationErrorShort') }}</span>
             </div>
             <div
               v-if="hasTargetDurationValidationError"
@@ -1736,7 +1771,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               class="alert alert-warning alert-soft py-2.5 text-xs"
             >
               <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
-              <span>Ziel-Dauer muss zwischen 0,5 und 240 Minuten liegen.</span>
+              <span>{{ t('rules.cut.targetDurationValidationErrorShort') }}</span>
             </div>
             <div
               v-if="hasResolutionValidationError"
@@ -1744,7 +1779,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               class="alert alert-warning alert-soft py-2.5 text-xs"
             >
               <AlertTriangle class="h-4 w-4 shrink-0" :stroke-width="1.75" />
-              <span>Auflösung muss ganzzahlig zwischen 16 und 15360 px liegen.</span>
+              <span>{{ t('rules.timeline.resolutionValidationErrorShort') }}</span>
             </div>
           </div>
 
@@ -1753,7 +1788,9 @@ async function handleDownloadWhisperModel(): Promise<void> {
             v-if="store.hasProject && hasUnsavedChanges"
             class="flex flex-wrap items-center justify-between gap-2 rounded-box border border-warning/25 bg-warning/10 px-3 py-2"
           >
-            <span class="badge badge-soft badge-warning badge-sm">Ungespeicherte Änderungen</span>
+            <span class="badge badge-soft badge-warning badge-sm">{{
+              t('rules.summary.unsavedChanges')
+            }}</span>
             <button
               type="button"
               class="btn btn-ghost btn-xs gap-1.5 text-base-content/80"
@@ -1761,7 +1798,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               @click="syncFromStore"
             >
               <RotateCcw class="h-3.5 w-3.5" :stroke-width="1.75" />
-              <span>Zurücksetzen</span>
+              <span>{{ t('common.reset') }}</span>
             </button>
           </div>
 
@@ -1776,7 +1813,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               :disabled="!store.hasProject || store.isBusy || hasAnyValidationError"
             >
               <Save class="h-4 w-4 shrink-0" :stroke-width="1.75" />
-              <span>Regeln &amp; Timeline speichern</span>
+              <span>{{ t('rules.summary.saveAction') }}</span>
             </button>
 
             <button
@@ -1791,7 +1828,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               @click="handleGenerateCutPlan"
             >
               <Wand2 class="h-4 w-4 shrink-0" :stroke-width="1.75" />
-              <span>Schnittplan berechnen</span>
+              <span>{{ t('rules.summary.generateCutPlan') }}</span>
             </button>
 
             <button
@@ -1808,7 +1845,7 @@ async function handleDownloadWhisperModel(): Promise<void> {
               :disabled="store.isBusy"
               @click="store.setActiveTab('timeline')"
             >
-              <span>Weiter zu Timeline &amp; Musik</span>
+              <span>{{ t('rules.summary.nextToTimeline') }}</span>
               <ArrowRight class="h-4 w-4 shrink-0" :stroke-width="1.75" />
             </button>
           </div>

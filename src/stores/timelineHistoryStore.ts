@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
+import { t } from '@/i18n';
 import {
   framesToRational,
   rationalToFrames,
@@ -14,6 +15,7 @@ const FALLBACK_INSERT_DURATION_SECS = 3.0;
 
 export interface TimelineCommand {
   label: string;
+  labelKey?: string;
   execute(plan: CutPlan): CutPlan;
   undo(plan: CutPlan): CutPlan;
 }
@@ -58,11 +60,13 @@ function clipHasSpeech(clip: Clip): boolean {
 
 function createSnapshottedCommand(
   label: string,
+  labelKey: string,
   apply: (clonedPlan: CutPlan) => CutPlan,
 ): TimelineCommand {
   let previousPlan: CutPlan | null = null;
   return {
     label,
+    labelKey,
     execute(plan: CutPlan): CutPlan {
       previousPlan = cloneCutPlan(plan);
       return apply(cloneCutPlan(plan));
@@ -86,7 +90,7 @@ export function createTrimEntryCommand(
   fpsNum: number,
   fpsDen: number,
 ): TimelineCommand {
-  return createSnapshottedCommand('Clip trimmen', (plan) => {
+  return createSnapshottedCommand('Clip trimmen', 'timeline.history.trim', (plan) => {
     const entry = plan.entries[entryIndex];
     if (!entry) {
       return plan;
@@ -120,7 +124,7 @@ export function createSlipEntryCommand(
   fpsNum: number,
   fpsDen: number,
 ): TimelineCommand {
-  return createSnapshottedCommand('Clip verschieben (Slip)', (plan) => {
+  return createSnapshottedCommand('Clip verschieben (Slip)', 'timeline.history.slip', (plan) => {
     const entry = plan.entries[entryIndex];
     if (!entry) {
       return plan;
@@ -146,7 +150,7 @@ export function createReorderEntryCommand(
   fpsNum: number,
   fpsDen: number,
 ): TimelineCommand {
-  return createSnapshottedCommand('Clip-Reihenfolge ändern', (plan) => {
+  return createSnapshottedCommand('Clip-Reihenfolge ändern', 'timeline.history.reorder', (plan) => {
     if (fromIndex < 0 || fromIndex >= plan.entries.length) {
       return plan;
     }
@@ -177,7 +181,7 @@ export function createRemoveEntryCommand(
   fpsNum: number,
   fpsDen: number,
 ): TimelineCommand {
-  return createSnapshottedCommand('Clip entfernen', (plan) => {
+  return createSnapshottedCommand('Clip entfernen', 'timeline.history.remove', (plan) => {
     if (entryIndex < 0 || entryIndex >= plan.entries.length) {
       return plan;
     }
@@ -207,7 +211,7 @@ export function createInsertClipCommand(
   timeline: TimelineSettings,
   defaultDurationSecs?: number,
 ): TimelineCommand {
-  return createSnapshottedCommand('Clip einfügen', (plan) => {
+  return createSnapshottedCommand('Clip einfügen', 'timeline.history.insert', (plan) => {
     const fpsNum = timeline.fpsNum > 0 ? timeline.fpsNum : 25;
     const fpsDen = timeline.fpsDen > 0 ? timeline.fpsDen : 1;
     const { startSecs, durationSecs: availableDurationSecs } = resolveClipSourceRange(clip);
@@ -263,7 +267,7 @@ export function createReplaceClipCommand(
   replacementClip: Clip,
   timeline: TimelineSettings,
 ): TimelineCommand {
-  return createSnapshottedCommand('Clip ersetzen', (plan) => {
+  return createSnapshottedCommand('Clip ersetzen', 'timeline.history.replace', (plan) => {
     const existing = plan.entries[entryIndex];
     if (!existing) {
       return plan;
@@ -315,14 +319,18 @@ export function createReplaceClipCommand(
  * Toggles the `locked` flag on the entry at `entryIndex`.
  */
 export function createToggleLockCommand(entryIndex: number): TimelineCommand {
-  return createSnapshottedCommand('Clip-Sperre umschalten', (plan) => {
-    const entry = plan.entries[entryIndex];
-    if (!entry) {
+  return createSnapshottedCommand(
+    'Clip-Sperre umschalten',
+    'timeline.history.toggleLock',
+    (plan) => {
+      const entry = plan.entries[entryIndex];
+      if (!entry) {
+        return plan;
+      }
+      entry.locked = !entry.locked;
       return plan;
-    }
-    entry.locked = !entry.locked;
-    return plan;
-  });
+    },
+  );
 }
 
 /**
@@ -333,7 +341,7 @@ export function createAdjustJlCutCommand(
   jCutFrames: number,
   lCutFrames: number,
 ): TimelineCommand {
-  return createSnapshottedCommand('J/L-Cut anpassen', (plan) => {
+  return createSnapshottedCommand('J/L-Cut anpassen', 'timeline.history.adjustJlCut', (plan) => {
     const entry = plan.entries[entryIndex];
     if (!entry) {
       return plan;
@@ -355,6 +363,20 @@ export const useTimelineHistoryStore = defineStore('timelineHistory', () => {
   const canRedo = computed(() => redoStack.value.length > 0);
   const lastUndoLabel = computed(() => undoStack.value[undoStack.value.length - 1]?.label ?? null);
   const lastRedoLabel = computed(() => redoStack.value[redoStack.value.length - 1]?.label ?? null);
+  const lastUndoText = computed(() => {
+    const cmd = undoStack.value[undoStack.value.length - 1];
+    if (!cmd) {
+      return null;
+    }
+    return cmd.labelKey ? t(cmd.labelKey) : cmd.label;
+  });
+  const lastRedoText = computed(() => {
+    const cmd = redoStack.value[redoStack.value.length - 1];
+    if (!cmd) {
+      return null;
+    }
+    return cmd.labelKey ? t(cmd.labelKey) : cmd.label;
+  });
 
   function registerPlanPersister(fn: ((plan: CutPlan) => void) | null): void {
     planPersister = fn;
@@ -437,6 +459,8 @@ export const useTimelineHistoryStore = defineStore('timelineHistory', () => {
     canRedo,
     lastUndoLabel,
     lastRedoLabel,
+    lastUndoText,
+    lastRedoText,
     registerPlanPersister,
     execute,
     undo,

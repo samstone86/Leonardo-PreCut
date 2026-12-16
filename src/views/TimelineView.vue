@@ -29,6 +29,7 @@ import {
   VolumeX,
 } from 'lucide-vue-next';
 import TimelineCanvas from '@/components/TimelineCanvas.vue';
+import { useI18n } from '@/i18n';
 import { computeDuckingCurve, PlaybackEngine, type PlaybackState } from '@/services/playbackEngine';
 import { formatIpcError, pickMusicFiles, toThumbnailUrl } from '@/services/tauri';
 import { normalizeCameraKey, useProjectStore } from '@/stores/projectStore';
@@ -91,6 +92,7 @@ const MAX_MUSIC_GAIN_DB = 12;
 const MIN_JL_CUT_FRAMES = 0;
 const MAX_JL_CUT_FRAMES = 60;
 
+const { t, translateBackendText } = useI18n();
 const store = useProjectStore();
 const history = useTimelineHistoryStore();
 
@@ -172,6 +174,10 @@ const selectedClipName = computed<string | null>(() => {
 
 const selectedJCutFrames = computed<number>(() => selectedEntry.value?.jCutFrames ?? 0);
 const selectedLCutFrames = computed<number>(() => selectedEntry.value?.lCutFrames ?? 0);
+const selectedSkipOrMoveReason = computed<string | null>(() => {
+  const raw = selectedEntry.value?.skipOrMoveReason;
+  return raw ? translateBackendText(raw) : null;
+});
 
 const musicStatusBadge = computed<{ label: string; badgeClass: string } | null>(() => {
   const rules = musicRules.value;
@@ -180,29 +186,33 @@ const musicStatusBadge = computed<{ label: string; badgeClass: string } | null>(
   }
   if (!rules.enabled) {
     return {
-      label: 'Musik deaktiviert',
+      label: t('timeline.inspector.musicDisabled'),
       badgeClass: 'badge-soft badge-warning',
     };
   }
   if (rules.duckingEnabled) {
     const duckAbs = Math.abs(Math.round(rules.duckDb * 10) / 10);
     return {
-      label: `Ducking aktiv (-${duckAbs} dB)`,
+      label: t('timeline.inspector.duckingActive', { db: duckAbs }),
       badgeClass: 'badge-soft badge-info',
     };
   }
   return {
-    label: 'Ducking aus',
+    label: t('timeline.inspector.duckingOff'),
     badgeClass: 'badge-ghost',
   };
 });
 
 const undoTooltip = computed(() =>
-  history.lastUndoLabel ? `${history.lastUndoLabel} (Strg+Z)` : 'Rückgängig (Strg+Z)',
+  history.lastUndoText
+    ? t('timeline.toolbar.undoWithLabel', { label: history.lastUndoText })
+    : t('timeline.toolbar.undoTooltip'),
 );
 
 const redoTooltip = computed(() =>
-  history.lastRedoLabel ? `${history.lastRedoLabel} (Strg+Shift+Z)` : 'Wiederholen (Strg+Shift+Z)',
+  history.lastRedoText
+    ? t('timeline.toolbar.redoWithLabel', { label: history.lastRedoText })
+    : t('timeline.toolbar.redoTooltip'),
 );
 
 const alternativeCandidates = computed<AlternativeCandidate[]>(() => {
@@ -232,11 +242,13 @@ const alternativeCandidates = computed<AlternativeCandidate[]>(() => {
     }
     const baseScore = clip.analysis?.overallScore ?? 0;
     const rawCamera = clip.metadata?.cameraModel?.trim() ?? '';
-    const cameraLabel = normalizeCameraKey(rawCamera);
+    const cameraKey = normalizeCameraKey(rawCamera);
+    const cameraLabel = translateBackendText(cameraKey);
     const hasVarietyBonus =
-      adjacentCameras.size > 0 && rawCamera.length > 0 && !adjacentCameras.has(cameraLabel);
+      adjacentCameras.size > 0 && rawCamera.length > 0 && !adjacentCameras.has(cameraKey);
     const rankScore = baseScore + (hasVarietyBonus ? VARIETY_CAMERA_BONUS : 0);
     const firstThumb = clip.thumbnails[0] ?? '';
+    const rawSkipReason = plan?.skippedClipReasons?.[clip.id] ?? null;
 
     candidates.push({
       clip,
@@ -245,7 +257,7 @@ const alternativeCandidates = computed<AlternativeCandidate[]>(() => {
       thumbnailUrl: firstThumb ? toThumbnailUrl(firstThumb) : '',
       scorePercent: clip.analysis ? Math.round(clip.analysis.overallScore * 100) : null,
       hasVarietyBonus,
-      skipReason: plan?.skippedClipReasons?.[clip.id] ?? null,
+      skipReason: rawSkipReason ? translateBackendText(rawSkipReason) : null,
       rankScore,
     });
   }
@@ -727,10 +739,11 @@ onUnmounted(() => {
         >
           <Film class="size-6" :stroke-width="1.75" />
         </div>
-        <h2 class="text-lg font-semibold text-base-content">Kein Projekt geöffnet</h2>
+        <h2 class="text-lg font-semibold text-base-content">
+          {{ t('timeline.emptyNoProjectTitle') }}
+        </h2>
         <p class="mt-2 text-sm text-base-content/70">
-          Legen Sie zuerst ein Projekt an oder öffnen Sie ein bestehendes Projekt, um die Timeline
-          und die Videovorschau zu nutzen.
+          {{ t('timeline.emptyNoProjectDesc') }}
         </p>
         <div class="mt-5 flex justify-center">
           <button
@@ -738,7 +751,7 @@ onUnmounted(() => {
             class="btn btn-sm btn-studio-primary glow-primary gap-1.5"
             @click="store.setActiveTab('import')"
           >
-            Zu 1. Projekt &amp; Import
+            {{ t('timeline.goToImport') }}
             <ArrowRight class="size-4" :stroke-width="1.75" />
           </button>
         </div>
@@ -753,10 +766,11 @@ onUnmounted(() => {
         >
           <SlidersHorizontal class="size-6" :stroke-width="1.75" />
         </div>
-        <h2 class="text-lg font-semibold text-base-content">Noch kein Schnittplan vorhanden</h2>
+        <h2 class="text-lg font-semibold text-base-content">
+          {{ t('timeline.emptyNoCutPlanTitle') }}
+        </h2>
         <p class="mt-2 text-sm text-base-content/70">
-          Berechnen Sie zuerst im Schritt „3. Schnittregeln“ einen Schnittplan, bevor Sie die
-          Timeline prüfen und Musik hinzufügen.
+          {{ t('timeline.emptyNoCutPlanDesc') }}
         </p>
         <div class="mt-5 flex justify-center">
           <button
@@ -764,7 +778,7 @@ onUnmounted(() => {
             class="btn btn-sm btn-studio-primary glow-primary gap-1.5"
             @click="store.setActiveTab('rules')"
           >
-            Zu 3. Schnittregeln
+            {{ t('timeline.goToRules') }}
             <ArrowRight class="size-4" :stroke-width="1.75" />
           </button>
         </div>
@@ -818,7 +832,7 @@ onUnmounted(() => {
                 class="badge badge-xs"
                 :class="playbackState.usingProxy ? 'badge-primary' : 'badge-ghost'"
               >
-                {{ playbackState.usingProxy ? 'Proxy' : 'Original' }}
+                {{ playbackState.usingProxy ? t('timeline.proxy') : t('timeline.original') }}
               </span>
             </div>
           </div>
@@ -829,8 +843,8 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="btn btn-sm btn-square btn-ghost"
-                title="Vorheriger Schnitt (←)"
-                aria-label="Vorheriger Schnitt"
+                :title="t('timeline.transport.prevCutTitle')"
+                :aria-label="t('timeline.transport.prevCutAria')"
                 @click="engine.stepToPrevCut()"
               >
                 <SkipBack class="size-4" :stroke-width="1.75" />
@@ -838,8 +852,8 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="btn btn-sm btn-square btn-ghost"
-                title="Rückwärts (J)"
-                aria-label="Rückwärts"
+                :title="t('timeline.transport.rewindTitle')"
+                :aria-label="t('timeline.transport.rewindAria')"
                 @click="engine.shuttle('j')"
               >
                 <Rewind class="size-4" :stroke-width="1.75" />
@@ -847,21 +861,29 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="btn btn-sm btn-studio-primary glow-primary gap-1.5 px-3"
-                title="Wiedergabe / Pause (Leertaste)"
-                :aria-label="playbackState.isPlaying ? 'Pause' : 'Abspielen'"
+                :title="t('timeline.transport.playPauseTitle')"
+                :aria-label="
+                  playbackState.isPlaying
+                    ? t('timeline.transport.pause')
+                    : t('timeline.transport.playAria')
+                "
                 @click="engine.togglePlay()"
               >
                 <Pause v-if="playbackState.isPlaying" class="size-4" :stroke-width="1.75" />
                 <Play v-else class="size-4" :stroke-width="1.75" />
                 <span class="hidden sm:inline">
-                  {{ playbackState.isPlaying ? 'Pause' : 'Play' }}
+                  {{
+                    playbackState.isPlaying
+                      ? t('timeline.transport.pause')
+                      : t('timeline.transport.play')
+                  }}
                 </span>
               </button>
               <button
                 type="button"
                 class="btn btn-sm btn-square btn-ghost"
-                title="Stopp (K)"
-                aria-label="Stopp"
+                :title="t('timeline.transport.stopTitle')"
+                :aria-label="t('timeline.transport.stopAria')"
                 @click="engine.shuttle('k')"
               >
                 <Square class="size-3.5" :stroke-width="1.75" />
@@ -869,8 +891,8 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="btn btn-sm btn-square btn-ghost"
-                title="Vorwärts (L)"
-                aria-label="Vorwärts"
+                :title="t('timeline.transport.fastForwardTitle')"
+                :aria-label="t('timeline.transport.fastForwardAria')"
                 @click="engine.shuttle('l')"
               >
                 <FastForward class="size-4" :stroke-width="1.75" />
@@ -878,8 +900,8 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="btn btn-sm btn-square btn-ghost"
-                title="Nächster Schnitt (→)"
-                aria-label="Nächster Schnitt"
+                :title="t('timeline.transport.nextCutTitle')"
+                :aria-label="t('timeline.transport.nextCutAria')"
                 @click="engine.stepToNextCut()"
               >
                 <SkipForward class="size-4" :stroke-width="1.75" />
@@ -908,7 +930,7 @@ onUnmounted(() => {
                   class="btn btn-sm gap-1.5"
                   :class="playbackState.clipAudioMuted ? 'btn-warning btn-outline' : 'btn-ghost'"
                   :aria-pressed="playbackState.clipAudioMuted"
-                  title="Clip-Ton stummschalten"
+                  :title="t('timeline.transport.muteClipTitle')"
                   @click="toggleClipAudioMute"
                 >
                   <VolumeX
@@ -917,19 +939,21 @@ onUnmounted(() => {
                     :stroke-width="1.75"
                   />
                   <Volume2 v-else class="size-4" :stroke-width="1.75" />
-                  <span class="hidden text-xs xl:inline">Clip</span>
+                  <span class="hidden text-xs xl:inline">{{
+                    t('timeline.transport.clipAudio')
+                  }}</span>
                 </button>
                 <button
                   type="button"
                   class="btn btn-sm gap-1.5"
                   :class="playbackState.musicMuted ? 'btn-warning btn-outline' : 'btn-ghost'"
                   :aria-pressed="playbackState.musicMuted"
-                  title="Musik stummschalten"
+                  :title="t('timeline.transport.muteMusicTitle')"
                   @click="toggleMusicMute"
                 >
                   <VolumeX v-if="playbackState.musicMuted" class="size-4" :stroke-width="1.75" />
                   <Music v-else class="size-4" :stroke-width="1.75" />
-                  <span class="hidden text-xs xl:inline">Musik</span>
+                  <span class="hidden text-xs xl:inline">{{ t('timeline.transport.music') }}</span>
                 </button>
               </div>
             </div>
@@ -939,7 +963,7 @@ onUnmounted(() => {
         <!-- Right Studio Inspector -->
         <aside
           class="glass-panel-strong studio-scroll flex w-full shrink-0 flex-col gap-3 overflow-y-auto rounded-box p-3 lg:w-80 xl:w-96"
-          aria-label="Studio-Inspektor"
+          :aria-label="t('timeline.inspector.ariaLabel')"
         >
           <!-- Compact Top Action Bar -->
           <div class="flex flex-col gap-2 border-b border-base-content/10 pb-3">
@@ -948,7 +972,12 @@ onUnmounted(() => {
                 class="badge badge-sm tabular-nums"
                 :class="allProxiesReady ? 'badge-soft badge-success' : 'badge-soft badge-info'"
               >
-                Proxys: {{ readyProxyCount }} / {{ uniqueCutPlanClipIds.length }}
+                {{
+                  t('timeline.inspector.proxiesCount', {
+                    ready: readyProxyCount,
+                    total: uniqueCutPlanClipIds.length,
+                  })
+                }}
               </span>
 
               <button
@@ -957,7 +986,7 @@ onUnmounted(() => {
                 :disabled="store.isBusy"
                 @click="store.setActiveTab('export')"
               >
-                Weiter zu Export
+                {{ t('timeline.inspector.nextToExport') }}
                 <ArrowRight class="size-3.5" :stroke-width="1.75" />
               </button>
             </div>
@@ -970,7 +999,7 @@ onUnmounted(() => {
                 @click="handleGenerateProxies"
               >
                 <Clapperboard class="size-3.5 text-primary" :stroke-width="1.75" />
-                <span class="truncate">Vorschau-Proxys</span>
+                <span class="truncate">{{ t('timeline.inspector.previewProxies') }}</span>
               </button>
               <button
                 type="button"
@@ -979,7 +1008,7 @@ onUnmounted(() => {
                 @click="handleAddMusic"
               >
                 <Music class="size-3.5 text-accent" :stroke-width="1.75" />
-                <span>Musik +</span>
+                <span>{{ t('timeline.inspector.addMusicShort') }}</span>
               </button>
             </div>
           </div>
@@ -994,7 +1023,7 @@ onUnmounted(() => {
               :aria-selected="activeInspectorTab === 'music'"
               @click="activeInspectorTab = 'music'"
             >
-              <span>Musik</span>
+              <span>{{ t('timeline.inspector.tabMusic') }}</span>
               <span class="badge badge-xs badge-ghost font-mono tabular-nums">
                 {{ musicTracks.length }}
               </span>
@@ -1007,7 +1036,7 @@ onUnmounted(() => {
               :aria-selected="activeInspectorTab === 'clip'"
               @click="activeInspectorTab = 'clip'"
             >
-              <span>Clip</span>
+              <span>{{ t('timeline.inspector.tabClip') }}</span>
               <span
                 v-if="selectedEntry !== null"
                 class="badge badge-xs badge-primary font-mono tabular-nums"
@@ -1023,7 +1052,7 @@ onUnmounted(() => {
               :aria-selected="activeInspectorTab === 'alternatives'"
               @click="activeInspectorTab = 'alternatives'"
             >
-              <span class="truncate">Alternativen</span>
+              <span class="truncate">{{ t('timeline.inspector.tabAlternatives') }}</span>
               <span class="badge badge-xs badge-ghost font-mono tabular-nums">
                 {{ alternativeCandidates.length }}
               </span>
@@ -1045,7 +1074,7 @@ onUnmounted(() => {
                 class="btn btn-xs btn-ghost text-primary"
                 @click="store.setActiveTab('rules')"
               >
-                Regeln
+                {{ t('timeline.inspector.rulesLink') }}
               </button>
             </div>
 
@@ -1054,7 +1083,9 @@ onUnmounted(() => {
               class="rounded-box border border-dashed border-base-content/15 bg-base-100/40 p-5 text-center"
             >
               <Music class="mx-auto mb-2 size-5 text-base-content/40" :stroke-width="1.75" />
-              <p class="text-xs text-base-content/70">Noch keine Musiktracks hinzugefügt.</p>
+              <p class="text-xs text-base-content/70">
+                {{ t('timeline.inspector.noMusicTracks') }}
+              </p>
               <button
                 type="button"
                 class="btn btn-xs btn-ghost mt-3 gap-1 border border-base-content/10"
@@ -1062,11 +1093,15 @@ onUnmounted(() => {
                 @click="handleAddMusic"
               >
                 <Plus class="size-3.5" :stroke-width="1.75" />
-                Musik hinzufügen
+                {{ t('timeline.inspector.addMusic') }}
               </button>
             </div>
 
-            <ul v-else class="flex flex-col gap-2" aria-label="Musik-Tracks">
+            <ul
+              v-else
+              class="flex flex-col gap-2"
+              :aria-label="t('timeline.inspector.musicTracksAria')"
+            >
               <li
                 v-for="(track, index) in musicTracks"
                 :key="track.id"
@@ -1102,7 +1137,11 @@ onUnmounted(() => {
                       class="input input-xs w-16 text-right font-mono tabular-nums"
                       :value="track.gainDb"
                       :disabled="store.isBusy"
-                      :aria-label="`Pegel in dB für ${extractFileName(track.sourcePath)}`"
+                      :aria-label="
+                        t('timeline.inspector.gainAria', {
+                          fileName: extractFileName(track.sourcePath),
+                        })
+                      "
                       @change="onMusicGainInputChange(track.id, $event)"
                     />
                   </label>
@@ -1113,8 +1152,12 @@ onUnmounted(() => {
                         type="button"
                         class="btn btn-xs btn-square btn-ghost join-item border border-base-content/10"
                         :disabled="index === 0 || store.isBusy"
-                        title="Track nach oben verschieben"
-                        :aria-label="`${extractFileName(track.sourcePath)} nach oben verschieben`"
+                        :title="t('timeline.inspector.moveUpTitle')"
+                        :aria-label="
+                          t('timeline.inspector.moveUpAria', {
+                            fileName: extractFileName(track.sourcePath),
+                          })
+                        "
                         @click="handleMoveMusicTrack(index, -1)"
                       >
                         <ArrowUp class="size-3.5" :stroke-width="1.75" />
@@ -1123,8 +1166,12 @@ onUnmounted(() => {
                         type="button"
                         class="btn btn-xs btn-square btn-ghost join-item border border-base-content/10"
                         :disabled="index === musicTracks.length - 1 || store.isBusy"
-                        title="Track nach unten verschieben"
-                        :aria-label="`${extractFileName(track.sourcePath)} nach unten verschieben`"
+                        :title="t('timeline.inspector.moveDownTitle')"
+                        :aria-label="
+                          t('timeline.inspector.moveDownAria', {
+                            fileName: extractFileName(track.sourcePath),
+                          })
+                        "
                         @click="handleMoveMusicTrack(index, 1)"
                       >
                         <ArrowDown class="size-3.5" :stroke-width="1.75" />
@@ -1135,8 +1182,12 @@ onUnmounted(() => {
                       type="button"
                       class="btn btn-xs btn-square btn-ghost text-error"
                       :disabled="store.isBusy"
-                      title="Track entfernen"
-                      :aria-label="`${extractFileName(track.sourcePath)} entfernen`"
+                      :title="t('timeline.inspector.removeTrackTitle')"
+                      :aria-label="
+                        t('timeline.inspector.removeTrackAria', {
+                          fileName: extractFileName(track.sourcePath),
+                        })
+                      "
                       @click="handleRemoveMusicTrack(track.id)"
                     >
                       <Trash2 class="size-3.5" :stroke-width="1.75" />
@@ -1162,7 +1213,9 @@ onUnmounted(() => {
                       {{ selectedClipName }}
                     </p>
                     <p class="font-mono text-xs text-base-content/60 tabular-nums">
-                      Clip #{{ (selectedEntryIndex ?? 0) + 1 }}
+                      {{
+                        t('timeline.inspector.clipNumber', { index: (selectedEntryIndex ?? 0) + 1 })
+                      }}
                     </p>
                   </div>
                   <span
@@ -1170,16 +1223,16 @@ onUnmounted(() => {
                     class="badge badge-soft badge-accent badge-sm shrink-0 gap-1"
                   >
                     <Lock class="size-3" :stroke-width="1.75" />
-                    Gesperrt
+                    {{ t('timeline.inspector.locked') }}
                   </span>
                 </div>
 
-                <div v-if="selectedEntry.skipOrMoveReason" class="pt-0.5">
+                <div v-if="selectedSkipOrMoveReason" class="pt-0.5">
                   <span
                     class="badge badge-soft badge-info badge-sm max-w-full"
-                    :title="selectedEntry.skipOrMoveReason"
+                    :title="selectedSkipOrMoveReason"
                   >
-                    <span class="truncate">{{ selectedEntry.skipOrMoveReason }}</span>
+                    <span class="truncate">{{ selectedSkipOrMoveReason }}</span>
                   </span>
                 </div>
               </div>
@@ -1188,14 +1241,14 @@ onUnmounted(() => {
               <div
                 class="flex flex-col gap-2.5 rounded-field border border-base-content/10 bg-base-100/60 p-3"
                 role="group"
-                aria-label="J/L-Cut Frames für ausgewählten Clip"
+                :aria-label="t('timeline.inspector.jlCutGroupAria')"
               >
                 <span class="text-xs font-semibold text-base-content/80">
-                  Audio-Überlappung (J/L-Cut)
+                  {{ t('timeline.inspector.jlCutHeading') }}
                 </span>
                 <div class="grid grid-cols-2 gap-2.5">
                   <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                    <span>J-Cut (Frames)</span>
+                    <span>{{ t('timeline.inspector.jCutFrames') }}</span>
                     <input
                       type="number"
                       :min="MIN_JL_CUT_FRAMES"
@@ -1204,12 +1257,12 @@ onUnmounted(() => {
                       class="input input-sm w-full text-right font-mono tabular-nums"
                       :value="selectedJCutFrames"
                       :disabled="store.isBusy"
-                      aria-label="J-Cut Frames"
+                      :aria-label="t('timeline.inspector.jCutFramesAria')"
                       @change="onSelectedJCutChange"
                     />
                   </label>
                   <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                    <span>L-Cut (Frames)</span>
+                    <span>{{ t('timeline.inspector.lCutFrames') }}</span>
                     <input
                       type="number"
                       :min="MIN_JL_CUT_FRAMES"
@@ -1218,7 +1271,7 @@ onUnmounted(() => {
                       class="input input-sm w-full text-right font-mono tabular-nums"
                       :value="selectedLCutFrames"
                       :disabled="store.isBusy"
-                      aria-label="L-Cut Frames"
+                      :aria-label="t('timeline.inspector.lCutFramesAria')"
                       @change="onSelectedLCutChange"
                     />
                   </label>
@@ -1240,17 +1293,19 @@ onUnmounted(() => {
                 >
                   <Unlock v-if="isSelectedLocked" class="size-4" :stroke-width="1.75" />
                   <Lock v-else class="size-4" :stroke-width="1.75" />
-                  {{ isSelectedLocked ? 'Entsperren' : 'Sperren' }}
+                  {{
+                    isSelectedLocked ? t('timeline.inspector.unlock') : t('timeline.inspector.lock')
+                  }}
                 </button>
                 <button
                   type="button"
                   class="btn btn-sm btn-outline btn-error gap-1.5"
                   :disabled="store.isBusy"
-                  title="Ausgewählten Clip entfernen (Entf)"
+                  :title="t('timeline.inspector.removeClipTitle')"
                   @click="handleRemoveSelectedEntry"
                 >
                   <Trash2 class="size-4" :stroke-width="1.75" />
-                  Entfernen
+                  {{ t('timeline.inspector.remove') }}
                 </button>
               </div>
             </template>
@@ -1263,18 +1318,20 @@ onUnmounted(() => {
                 class="mx-auto mb-2 size-5 text-base-content/40"
                 :stroke-width="1.75"
               />
-              <p class="text-xs text-base-content/70">Clip in der Timeline anklicken</p>
+              <p class="text-xs text-base-content/70">
+                {{ t('timeline.inspector.selectClipPrompt') }}
+              </p>
             </div>
           </div>
 
           <!-- Tab Content: Alternativen -->
           <div v-else class="flex flex-col gap-2.5">
-            <div v-if="selectedEntry?.skipOrMoveReason" class="flex items-center">
+            <div v-if="selectedSkipOrMoveReason" class="flex items-center">
               <span
                 class="badge badge-soft badge-info badge-sm max-w-full"
-                :title="selectedEntry.skipOrMoveReason"
+                :title="selectedSkipOrMoveReason"
               >
-                <span class="truncate">{{ selectedEntry.skipOrMoveReason }}</span>
+                <span class="truncate">{{ selectedSkipOrMoveReason }}</span>
               </span>
             </div>
 
@@ -1282,7 +1339,7 @@ onUnmounted(() => {
               v-if="alternativeCandidates.length === 0"
               class="rounded-box border border-dashed border-base-content/15 bg-base-100/40 p-6 text-center text-xs text-base-content/70"
             >
-              Keine weiteren nicht-aussortierten Clips im Projekt verfügbar.
+              {{ t('timeline.inspector.noAlternatives') }}
             </div>
 
             <div v-else class="flex flex-col gap-2">
@@ -1320,15 +1377,17 @@ onUnmounted(() => {
                         :class="scoreBadgeClass(candidate.scorePercent)"
                       >
                         {{
-                          candidate.scorePercent !== null ? `Score ${candidate.scorePercent}` : '–'
+                          candidate.scorePercent !== null
+                            ? t('review.card.scoreLabel', { score: candidate.scorePercent })
+                            : '–'
                         }}
                       </span>
                       <span
                         v-if="candidate.hasVarietyBonus"
                         class="badge badge-xs badge-soft badge-accent"
-                        title="Andere Kamera als benachbarte Clips"
+                        :title="t('timeline.inspector.varietyTooltip')"
                       >
-                        Wechsel
+                        {{ t('timeline.inspector.varietyBadge') }}
                       </span>
                       <span
                         v-if="candidate.skipReason"
@@ -1349,7 +1408,7 @@ onUnmounted(() => {
                     @click="handleReplaceWithCandidate(candidate.clip)"
                   >
                     <RefreshCw class="size-3" :stroke-width="1.75" />
-                    Tauschen
+                    {{ t('timeline.inspector.swap') }}
                   </button>
                   <button
                     type="button"
@@ -1358,7 +1417,7 @@ onUnmounted(() => {
                     @click="handleInsertCandidate(candidate.clip)"
                   >
                     <Plus class="size-3" :stroke-width="1.75" />
-                    Einfügen
+                    {{ t('timeline.inspector.insert') }}
                   </button>
                 </div>
               </div>
@@ -1380,27 +1439,27 @@ onUnmounted(() => {
                 class="btn btn-sm btn-ghost join-item gap-1.5 border border-base-content/10"
                 :disabled="!history.canUndo || store.isBusy"
                 :title="undoTooltip"
-                aria-label="Rückgängig"
+                :aria-label="t('timeline.toolbar.undo')"
                 @click="history.undo()"
               >
                 <Undo2 class="size-4" :stroke-width="1.75" />
-                <span class="hidden md:inline">Rückgängig</span>
+                <span class="hidden md:inline">{{ t('timeline.toolbar.undo') }}</span>
               </button>
               <button
                 type="button"
                 class="btn btn-sm btn-ghost join-item gap-1.5 border border-base-content/10"
                 :disabled="!history.canRedo || store.isBusy"
                 :title="redoTooltip"
-                aria-label="Wiederholen"
+                :aria-label="t('timeline.toolbar.redo')"
                 @click="history.redo()"
               >
                 <Redo2 class="size-4" :stroke-width="1.75" />
-                <span class="hidden md:inline">Wiederholen</span>
+                <span class="hidden md:inline">{{ t('timeline.toolbar.redo') }}</span>
               </button>
             </div>
 
             <!-- Edit-Modus -->
-            <div class="join" role="group" aria-label="Bearbeitungsmodus">
+            <div class="join" role="group" :aria-label="t('timeline.toolbar.editModeAria')">
               <button
                 type="button"
                 class="btn btn-sm join-item gap-1.5"
@@ -1411,7 +1470,7 @@ onUnmounted(() => {
                 @click="editMode = 'select'"
               >
                 <MousePointer2 class="size-3.5" :stroke-width="1.75" />
-                Auswahl
+                {{ t('timeline.toolbar.modeSelect') }}
               </button>
               <button
                 type="button"
@@ -1423,7 +1482,7 @@ onUnmounted(() => {
                 @click="editMode = 'slip'"
               >
                 <MoveHorizontal class="size-3.5" :stroke-width="1.75" />
-                Slip
+                {{ t('timeline.toolbar.modeSlip') }}
               </button>
             </div>
 
@@ -1431,14 +1490,16 @@ onUnmounted(() => {
               type="button"
               class="btn btn-sm btn-secondary gap-1.5"
               :disabled="store.isBusy"
-              title="Ungesperrte Clips neu planen, gesperrte behalten"
+              :title="t('timeline.toolbar.recalculateTitle')"
               @click="handleRecalculateCutPlan"
             >
               <Sparkles class="size-3.5" :stroke-width="1.75" />
-              Neu berechnen
+              {{ t('timeline.toolbar.recalculate') }}
             </button>
 
-            <span class="hidden text-xs text-base-content/60 sm:inline">Alt = Einrasten aus</span>
+            <span class="hidden text-xs text-base-content/60 sm:inline">
+              {{ t('timeline.toolbar.snapHint') }}
+            </span>
           </div>
 
           <!-- Right Quick Selected-Clip Actions -->
@@ -1460,29 +1521,35 @@ onUnmounted(() => {
                     : 'btn-ghost border border-base-content/10'
                 "
                 :disabled="store.isBusy"
-                :title="isSelectedLocked ? 'Clip entsperren' : 'Clip sperren'"
+                :title="
+                  isSelectedLocked
+                    ? t('timeline.inspector.unlockClipTitle')
+                    : t('timeline.inspector.lockClipTitle')
+                "
                 @click="handleToggleLockSelected"
               >
                 <Unlock v-if="isSelectedLocked" class="size-3.5" :stroke-width="1.75" />
                 <Lock v-else class="size-3.5" :stroke-width="1.75" />
                 <span class="hidden sm:inline">
-                  {{ isSelectedLocked ? 'Entsperren' : 'Sperren' }}
+                  {{
+                    isSelectedLocked ? t('timeline.inspector.unlock') : t('timeline.inspector.lock')
+                  }}
                 </span>
               </button>
               <button
                 type="button"
                 class="btn btn-sm btn-outline btn-error gap-1.5"
                 :disabled="store.isBusy"
-                title="Ausgewählten Clip entfernen (Entf)"
+                :title="t('timeline.inspector.removeClipTitle')"
                 @click="handleRemoveSelectedEntry"
               >
                 <Trash2 class="size-3.5" :stroke-width="1.75" />
-                <span class="hidden sm:inline">Entfernen</span>
+                <span class="hidden sm:inline">{{ t('timeline.inspector.remove') }}</span>
               </button>
             </template>
 
             <span v-else class="text-xs text-base-content/60">
-              Clip in der Timeline anklicken
+              {{ t('timeline.inspector.selectClipPrompt') }}
             </span>
           </div>
         </div>

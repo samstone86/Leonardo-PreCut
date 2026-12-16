@@ -141,6 +141,34 @@ npx @tauri-apps/cli@2 build
 
 ---
 
+## Sprachen & eigene Übersetzungen (i18n)
+
+Leonardo PreCut unterstützt mehrere UI-Sprachen über genau **eine JSON-Datei pro Sprache**. Beim Start wird die zuletzt gewählte Sprache aus `localStorage` geladen (Fallback: Systemsprache `de*` → Deutsch, sonst Englisch).
+
+### Neue Sprache hinzufügen oder bestehende überschreiben
+
+1. Eine bestehende Sprachdatei (z. B. `src/locales/en.json`) als Vorlage kopieren und umbenennen (z. B. `fr.json`).
+2. Den `_meta`-Block anpassen:
+
+```json
+{
+  "_meta": {
+    "code": "fr",
+    "name": "Français",
+    "englishName": "French"
+  },
+  "nav": {
+    "import": "Importer"
+  }
+}
+```
+
+3. Die Datei ablegen:
+   - **Im Repository (eingebaut beim Build):** `src/locales/<code>.json` (wird automatisch über `import.meta.glob` erkannt).
+   - **Zur Laufzeit (ohne Neubau):** `<app_data_dir>/locales/<code>.json` (z. B. `%APPDATA%\<App-ID>\locales\fr.json` unter Windows bzw. `~/Library/Application Support/<App-ID>/locales/fr.json` unter macOS). Bestehende gebündelte Sprachen lassen sich dort ebenfalls gezielt überschreiben; fehlende Schlüssel fallen automatisch auf Englisch → Deutsch zurück.
+
+---
+
 ## Qualitätssicherung & CI/CD
 
 ### Lokale Prüfungen

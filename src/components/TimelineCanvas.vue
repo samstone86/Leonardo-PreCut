@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-vue-next';
+import { useI18n } from '@/i18n';
 import { rationalToFrames, secondsToFrames, snapTime, type SnapResult } from '@/services/snapping';
 import { toThumbnailUrl } from '@/services/tauri';
 import type {
@@ -203,6 +204,8 @@ const FALLBACK_THEME: ThemePalette = {
 };
 
 const RULER_STEPS = [0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+
+const { locale, t } = useI18n();
 
 const canvasWrapperRef = ref<HTMLDivElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -1054,7 +1057,11 @@ function drawMusicTrack(
     ctx.globalAlpha = 0.35;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText('Keine Musikspur hinzugefügt', GUTTER_WIDTH + 12, MUSIC_TOP + MUSIC_HEIGHT / 2);
+    ctx.fillText(
+      t('timeline.canvas.noMusicTrack'),
+      GUTTER_WIDTH + 12,
+      MUSIC_TOP + MUSIC_HEIGHT / 2,
+    );
     ctx.restore();
     return;
   }
@@ -1240,10 +1247,25 @@ function drawMusicTrack(
 
 function drawTrackHeaders(ctx: CanvasRenderingContext2D): void {
   const headers: Array<{ label: string; top: number; height: number; accentColor?: string }> = [
-    { label: 'Zeit', top: 0, height: RULER_HEIGHT },
-    { label: 'Video', top: VIDEO_TOP, height: VIDEO_HEIGHT, accentColor: theme.primary },
-    { label: 'Clip-Ton', top: AUDIO_TOP, height: AUDIO_HEIGHT, accentColor: theme.accent },
-    { label: 'Musik', top: MUSIC_TOP, height: MUSIC_HEIGHT, accentColor: theme.secondary },
+    { label: t('timeline.canvas.trackTime'), top: 0, height: RULER_HEIGHT },
+    {
+      label: t('timeline.canvas.trackVideo'),
+      top: VIDEO_TOP,
+      height: VIDEO_HEIGHT,
+      accentColor: theme.primary,
+    },
+    {
+      label: t('timeline.canvas.trackClipAudio'),
+      top: AUDIO_TOP,
+      height: AUDIO_HEIGHT,
+      accentColor: theme.accent,
+    },
+    {
+      label: t('timeline.canvas.trackMusic'),
+      top: MUSIC_TOP,
+      height: MUSIC_HEIGHT,
+      accentColor: theme.secondary,
+    },
   ];
 
   ctx.save();
@@ -1660,7 +1682,7 @@ function drawCanvas(): void {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     ctx.fillText(
-      'Noch kein Schnittplan vorhanden.',
+      t('timeline.canvas.noCutPlan'),
       GUTTER_WIDTH + (width - GUTTER_WIDTH) / 2,
       VIDEO_TOP + VIDEO_HEIGHT / 2,
     );
@@ -2350,6 +2372,10 @@ watch(
   },
 );
 
+watch(locale, () => {
+  scheduleDraw();
+});
+
 watch(
   () => props.editMode,
   () => {
@@ -2453,21 +2479,21 @@ defineExpose({
         <span class="text-base-content/40">/</span>
         <span class="font-mono tabular-nums text-base-content/70">{{ totalDurationLabel }}</span>
         <span v-if="cutPlan" class="text-base-content/50 tabular-nums">
-          · {{ cutPlan.entries.length }} Clips
+          · {{ t('timeline.canvas.clipsCount', { count: cutPlan.entries.length }) }}
         </span>
       </div>
 
       <div class="flex items-center gap-2">
         <span class="text-xs text-base-content/70">
-          Zoom
+          {{ t('timeline.canvas.zoom') }}
           <span class="font-mono tabular-nums text-base-content/90">{{ zoomReadoutLabel }}</span>
         </span>
         <div class="join">
           <button
             type="button"
             class="btn btn-sm btn-square btn-ghost join-item border border-base-content/10"
-            aria-label="Herauszoomen"
-            title="Herauszoomen"
+            :aria-label="t('timeline.canvas.zoomOut')"
+            :title="t('timeline.canvas.zoomOut')"
             @click="zoomOut"
           >
             <ZoomOut class="size-4" :stroke-width="1.75" />
@@ -2475,8 +2501,8 @@ defineExpose({
           <button
             type="button"
             class="btn btn-sm btn-square btn-ghost join-item border border-base-content/10"
-            aria-label="Timeline einpassen"
-            title="Gesamte Timeline einpassen"
+            :aria-label="t('timeline.canvas.zoomFit')"
+            :title="t('timeline.canvas.zoomFitTitle')"
             @click="zoomToFit"
           >
             <Maximize2 class="size-4" :stroke-width="1.75" />
@@ -2484,8 +2510,8 @@ defineExpose({
           <button
             type="button"
             class="btn btn-sm btn-square btn-ghost join-item border border-base-content/10"
-            aria-label="Hineinzoomen"
-            title="Hineinzoomen"
+            :aria-label="t('timeline.canvas.zoomIn')"
+            :title="t('timeline.canvas.zoomIn')"
             @click="zoomIn"
           >
             <ZoomIn class="size-4" :stroke-width="1.75" />
@@ -2522,7 +2548,7 @@ defineExpose({
         :max="maxScrollSecs"
         step="0.05"
         :value="scrollLeftSecs"
-        aria-label="Timeline horizontal scrollen"
+        :aria-label="t('timeline.canvas.scrollAria')"
         @input="onScrollbarInput"
       />
     </div>

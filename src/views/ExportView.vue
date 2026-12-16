@@ -11,6 +11,7 @@ import {
   Monitor,
   Wand2,
 } from 'lucide-vue-next';
+import { useI18n } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import { formatIpcError, pickFcpxmlSavePath } from '@/services/tauri';
 import { createDefaultExportOptions, type ExportOptions, type RationalTime } from '@/types/project';
@@ -29,6 +30,7 @@ interface ExportPreviewRow {
   hasJlCut: boolean;
 }
 
+const { t } = useI18n();
 const store = useProjectStore();
 
 const exportOptions = reactive<ExportOptions>(createDefaultExportOptions());
@@ -299,18 +301,18 @@ async function handleRevealExport(): Promise<void> {
           <Folder class="size-5" :stroke-width="1.75" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-xs font-medium text-base-content/60">Projekt</div>
+          <div class="text-xs font-medium text-base-content/60">{{ t('export.cardProject') }}</div>
           <div
             class="mt-0.5 truncate text-lg font-semibold text-base-content"
             :title="store.project?.name ?? ''"
           >
-            {{ store.project ? store.project.name : 'Kein Projekt' }}
+            {{ store.project ? store.project.name : t('export.noProject') }}
           </div>
           <div
             class="mt-0.5 truncate text-xs text-base-content/65"
             :title="store.project?.projectDir ?? ''"
           >
-            {{ store.project ? store.project.projectDir : 'Noch nicht geöffnet' }}
+            {{ store.project ? store.project.projectDir : t('export.notOpenedYet') }}
           </div>
         </div>
       </div>
@@ -323,7 +325,9 @@ async function handleRevealExport(): Promise<void> {
           <Monitor class="size-5" :stroke-width="1.75" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-xs font-medium text-base-content/60">Timeline-Format</div>
+          <div class="text-xs font-medium text-base-content/60">
+            {{ t('export.cardTimelineFormat') }}
+          </div>
           <div class="mt-0.5 text-lg font-semibold text-base-content tabular-nums">
             {{ resolutionLabel }}
           </div>
@@ -341,20 +345,20 @@ async function handleRevealExport(): Promise<void> {
           <Film class="size-5" :stroke-width="1.75" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-xs font-medium text-base-content/60">Export-Umfang</div>
+          <div class="text-xs font-medium text-base-content/60">{{ t('export.cardScope') }}</div>
           <div class="mt-0.5 text-lg font-semibold text-base-content tabular-nums">
-            {{ exportRows.length }} Clips
+            {{ t('export.clipsCount', { count: exportRows.length }) }}
           </div>
           <div class="mt-0.5 text-xs text-base-content/65 tabular-nums">
-            Gesamtdauer {{ formatTimecode(totalDurationSecs) }} ·
+            {{ t('export.totalDuration', { duration: formatTimecode(totalDurationSecs) }) }} ·
             {{
               hasCutPlan
-                ? 'Schnittplan'
+                ? t('export.sourceCutPlan')
                 : exportRows.length > 0
-                  ? 'Aktive Clips'
-                  : 'Keine Clips vorhanden'
+                  ? t('export.sourceActiveClips')
+                  : t('export.sourceNoClips')
             }}<template v-if="hasCutPlan && excludedClipCount > 0">
-              · {{ excludedClipCount }} ausgeschlossen
+              · {{ t('export.excludedCount', { count: excludedClipCount }) }}
             </template>
           </div>
         </div>
@@ -364,11 +368,7 @@ async function handleRevealExport(): Promise<void> {
     <!-- Hinweis bei leerem Schnittplan -->
     <div v-if="isEmptyCutPlan" role="alert" class="alert alert-info alert-soft sm:alert-horizontal">
       <Info class="size-5 shrink-0" :stroke-width="1.75" />
-      <span>
-        Der berechnete Schnittplan enthält keine Clips – alle Clips wurden durch die aktuellen
-        Schnittregeln ausgeschlossen oder sind zu kurz. Passen Sie im Schritt „3. Schnittregeln“ die
-        Schwellenwerte an oder markieren Sie gewünschte Clips im Schritt „2. Sichten“.
-      </span>
+      <span>{{ t('export.emptyCutPlanAlert') }}</span>
       <div class="flex shrink-0 flex-wrap gap-2">
         <button
           type="button"
@@ -376,7 +376,7 @@ async function handleRevealExport(): Promise<void> {
           :disabled="store.isBusy"
           @click="store.setActiveTab('rules')"
         >
-          Zu 3. Schnittregeln
+          {{ t('export.goToRules') }}
           <ArrowRight class="size-3.5" :stroke-width="1.75" />
         </button>
       </div>
@@ -390,7 +390,7 @@ async function handleRevealExport(): Promise<void> {
     >
       <CheckCircle2 class="size-5 shrink-0" :stroke-width="1.75" />
       <div class="min-w-0">
-        <div class="font-semibold">FCPXML erfolgreich exportiert</div>
+        <div class="font-semibold">{{ t('export.exportSuccessTitle') }}</div>
         <div class="break-all font-mono text-xs opacity-80">{{ store.lastExportPath }}</div>
       </div>
       <div class="flex shrink-0 flex-wrap gap-2">
@@ -401,7 +401,7 @@ async function handleRevealExport(): Promise<void> {
           @click="handleRevealExport"
         >
           <FolderOpen class="size-4" :stroke-width="1.75" />
-          Im Ordner anzeigen
+          {{ t('export.revealInFolder') }}
         </button>
       </div>
     </div>
@@ -413,18 +413,16 @@ async function handleRevealExport(): Promise<void> {
         <section class="glass-panel-strong space-y-4 rounded-box p-5">
           <div>
             <h2 class="text-base font-semibold text-base-content">
-              Export-Optionen (DaVinci Resolve 21)
+              {{ t('export.optionsHeading') }}
             </h2>
             <p class="mt-1 text-xs leading-relaxed text-base-content/70">
-              Steuert, welche V2-Audio-Elemente (J/L-Cuts, Musikspur und Ducking) in die
-              <code>.fcpxml</code>-Datei geschrieben werden. Änderungen werden sofort im Projekt
-              gespeichert.
+              {{ t('export.optionsDesc') }}
             </p>
           </div>
 
           <div class="space-y-2.5">
             <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-              <span class="text-sm font-medium">J/L-Cuts exportieren</span>
+              <span class="text-sm font-medium">{{ t('export.includeJlCuts') }}</span>
               <input
                 v-model="exportOptions.includeJlCuts"
                 type="checkbox"
@@ -435,7 +433,7 @@ async function handleRevealExport(): Promise<void> {
             </label>
 
             <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-              <span class="text-sm font-medium">Musikspur exportieren</span>
+              <span class="text-sm font-medium">{{ t('export.includeMusic') }}</span>
               <input
                 v-model="exportOptions.includeMusic"
                 type="checkbox"
@@ -450,7 +448,7 @@ async function handleRevealExport(): Promise<void> {
                 class="text-sm"
                 :class="{ 'text-base-content/60': !exportOptions.includeMusic }"
               >
-                Automatisches Ducking exportieren
+                {{ t('export.includeDucking') }}
               </span>
               <input
                 v-model="exportOptions.includeDucking"
@@ -465,7 +463,7 @@ async function handleRevealExport(): Promise<void> {
 
             <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
               <span class="text-sm font-medium">
-                Kapitel-Marker exportieren (Tages-/Ortswechsel)
+                {{ t('export.includeChapterMarkers') }}
               </span>
               <input
                 v-model="exportOptions.includeChapterMarkers"
@@ -477,7 +475,7 @@ async function handleRevealExport(): Promise<void> {
             </label>
 
             <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-              <span class="text-sm">Clip-Status-Marker exportieren (Favorit, Sprache, 9:16)</span>
+              <span class="text-sm">{{ t('export.includeClipStatusMarkers') }}</span>
               <input
                 v-model="exportOptions.includeClipStatusMarkers"
                 type="checkbox"
@@ -488,7 +486,7 @@ async function handleRevealExport(): Promise<void> {
             </label>
 
             <label class="flex cursor-pointer items-center justify-between gap-4 py-1">
-              <span class="text-sm">SRT-Untertitel exportieren (.srt neben FCPXML)</span>
+              <span class="text-sm">{{ t('export.exportSrtSubtitles') }}</span>
               <input
                 v-model="exportOptions.exportSrtSubtitles"
                 type="checkbox"
@@ -501,7 +499,7 @@ async function handleRevealExport(): Promise<void> {
 
           <fieldset class="fieldset min-w-0 border-t border-base-content/10 pt-3">
             <legend class="fieldset-legend text-xs font-semibold">
-              Ducking-Modus (Resolve-Kompatibilität)
+              {{ t('export.duckingModeLegend') }}
             </legend>
             <select
               v-model="exportOptions.duckingFallbackMode"
@@ -514,16 +512,12 @@ async function handleRevealExport(): Promise<void> {
               "
               @change="handleExportOptionsChange"
             >
-              <option value="keyframes">Keyframes (nativ – &lt;keyframeAnimation&gt;)</option>
-              <option value="segmented">Segmente + Marker (Resolve-Fallback)</option>
-              <option value="markersOnly">Nur Marker (manuelles Ducking in Resolve)</option>
+              <option value="keyframes">{{ t('export.duckingKeyframes') }}</option>
+              <option value="segmented">{{ t('export.duckingSegmented') }}</option>
+              <option value="markersOnly">{{ t('export.duckingMarkersOnly') }}</option>
             </select>
             <p class="mt-1.5 text-xs leading-relaxed text-base-content/70">
-              Falls DaVinci Resolve 21 Free native FCPXML-Lautstärke-Keyframes
-              (<code>&lt;keyframeAnimation&gt;</code>) nicht übernimmt, wählen Sie
-              <strong>Segmente + Marker</strong> (teilt die Musikspur in abgesenkte Clips mit
-              statischem Pegel und setzt Timeline-Marker) oder <strong>Nur Marker</strong>, um die
-              Sprachstellen als Marker für manuelles Ducking in Fairlight zu markieren.
+              {{ t('export.duckingModeHint') }}
             </p>
           </fieldset>
         </section>
@@ -531,8 +525,7 @@ async function handleRevealExport(): Promise<void> {
         <!-- Action Buttons -->
         <section class="glass-panel-strong space-y-3 rounded-box p-4">
           <p class="text-xs leading-relaxed text-base-content/70">
-            Exportiert eine bildgenaue <code>.fcpxml</code>-Timeline inklusive O-Ton-Pegelanpassung
-            (<code>&lt;adjust-volume&gt;</code>) ohne Neukodierung der Originaldateien.
+            {{ t('export.actionHint') }}
           </p>
           <div class="flex flex-col gap-2">
             <button
@@ -542,7 +535,7 @@ async function handleRevealExport(): Promise<void> {
               @click="handleExportFcpxml"
             >
               <Download class="size-4" :stroke-width="1.75" />
-              FCPXML exportieren
+              {{ t('export.exportFcpxml') }}
             </button>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
@@ -552,7 +545,7 @@ async function handleRevealExport(): Promise<void> {
                 @click="handleGenerateCutPlan"
               >
                 <Wand2 class="size-4" :stroke-width="1.75" />
-                {{ usingCutPlan ? 'Schnittplan neu berechnen' : 'Schnittplan berechnen' }}
+                {{ usingCutPlan ? t('export.recalculateCutPlan') : t('export.generateCutPlan') }}
               </button>
               <button
                 type="button"
@@ -561,7 +554,7 @@ async function handleRevealExport(): Promise<void> {
                 @click="handleRevealExport"
               >
                 <FolderOpen class="size-4" :stroke-width="1.75" />
-                Im Ordner anzeigen
+                {{ t('export.revealInFolder') }}
               </button>
             </div>
           </div>
@@ -572,9 +565,11 @@ async function handleRevealExport(): Promise<void> {
       <section class="glass-panel space-y-4 rounded-box p-5 xl:col-span-7">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-semibold text-base-content">Schnittplan-Vorschau</h2>
+            <h2 class="text-base font-semibold text-base-content">
+              {{ t('export.previewHeading') }}
+            </h2>
             <p class="text-xs text-base-content/65">
-              Übernommene Clips mit In/Out-Punkten, Dauer und Pegel-Hinweisen
+              {{ t('export.previewSubtitle') }}
             </p>
           </div>
 
@@ -584,26 +579,26 @@ async function handleRevealExport(): Promise<void> {
           >
             <template v-if="usingCutPlan">
               <span class="badge badge-soft badge-info badge-sm tabular-nums">
-                Sprachschutz: {{ speechProtectedCount }}
+                {{ t('export.badgeSpeechProtected', { count: speechProtectedCount }) }}
               </span>
               <span class="badge badge-soft badge-warning badge-sm tabular-nums">
-                Klick entfernt: {{ endClickTrimmedCount }}
+                {{ t('export.badgeEndClickTrimmed', { count: endClickTrimmedCount }) }}
               </span>
               <span class="badge badge-soft badge-neutral badge-sm tabular-nums">
-                Pegel angepasst: {{ normalizedClipCount }}
+                {{ t('export.badgeNormalized', { count: normalizedClipCount }) }}
               </span>
               <span class="badge badge-soft badge-primary badge-sm tabular-nums">
-                J/L-Cuts: {{ jlCutCount }}
+                {{ t('export.badgeJlCuts', { count: jlCutCount }) }}
               </span>
               <span class="badge badge-soft badge-secondary badge-sm tabular-nums">
-                Musiktracks: {{ musicTrackCount }}
+                {{ t('export.badgeMusicTracks', { count: musicTrackCount }) }}
               </span>
             </template>
             <span
               v-if="transcribedClipCount > 0"
               class="badge badge-soft badge-accent badge-sm tabular-nums"
             >
-              Transkripte: {{ transcribedClipCount }}
+              {{ t('export.badgeTranscripts', { count: transcribedClipCount }) }}
             </span>
           </div>
         </div>
@@ -614,11 +609,7 @@ async function handleRevealExport(): Promise<void> {
           class="alert alert-info alert-soft text-xs"
         >
           <Info class="size-4 shrink-0" :stroke-width="1.75" />
-          <span>
-            Die Vorschau listet aktuell alle aktiven Clips ohne automatisches Trimmen oder
-            Pegel-Normalisierung. Über „Schnittplan berechnen“ oder „FCPXML exportieren“ werden Ihre
-            konfigurierten Schnittregeln angewendet.
-          </span>
+          <span>{{ t('export.previewFallbackAlert') }}</span>
         </div>
 
         <div
@@ -628,13 +619,13 @@ async function handleRevealExport(): Promise<void> {
           <table class="table table-zebra table-sm table-pin-rows">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Quelldatei</th>
-                <th class="text-right">In</th>
-                <th class="text-right">Out</th>
-                <th class="text-right">Länge</th>
-                <th class="text-right">Pegel</th>
-                <th>Hinweise</th>
+                <th>{{ t('export.table.index') }}</th>
+                <th>{{ t('export.table.sourceFile') }}</th>
+                <th class="text-right">{{ t('export.table.inPoint') }}</th>
+                <th class="text-right">{{ t('export.table.outPoint') }}</th>
+                <th class="text-right">{{ t('export.table.duration') }}</th>
+                <th class="text-right">{{ t('export.table.gain') }}</th>
+                <th>{{ t('export.table.notes') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -664,16 +655,16 @@ async function handleRevealExport(): Promise<void> {
                 <td>
                   <div class="flex flex-wrap gap-1">
                     <span v-if="row.speechProtected" class="badge badge-soft badge-info badge-xs">
-                      Sprachschutz
+                      {{ t('export.table.noteSpeechProtected') }}
                     </span>
                     <span
                       v-if="row.endClickTrimmed"
                       class="badge badge-soft badge-warning badge-xs"
                     >
-                      Klick entfernt
+                      {{ t('export.table.noteEndClickTrimmed') }}
                     </span>
                     <span v-if="row.hasJlCut" class="badge badge-soft badge-primary badge-xs">
-                      J/L
+                      {{ t('export.table.noteJlCut') }}
                     </span>
                     <span
                       v-if="!row.speechProtected && !row.endClickTrimmed && !row.hasJlCut"
@@ -697,11 +688,9 @@ async function handleRevealExport(): Promise<void> {
           >
             <Film class="size-6" :stroke-width="1.75" />
           </div>
-          <h3 class="text-base font-semibold">Noch keine exportierbaren Clips vorhanden</h3>
+          <h3 class="text-base font-semibold">{{ t('export.emptyTitle') }}</h3>
           <p class="max-w-md text-sm text-base-content/70">
-            Importieren Sie zuerst Medienordner oder eine DaVinci-Resolve-Timeline (FCPXML) im
-            Schritt „1. Projekt &amp; Import“ oder berechnen Sie einen Schnittplan. Danach
-            erscheinen hier alle übernommenen Clips mit In/Out-Punkten, Dauer und Pegel-Hinweisen.
+            {{ t('export.emptyDesc') }}
           </p>
           <div class="pt-1">
             <button
@@ -710,7 +699,7 @@ async function handleRevealExport(): Promise<void> {
               :disabled="store.isBusy"
               @click="store.setActiveTab('import')"
             >
-              Zu 1. Projekt &amp; Import
+              {{ t('export.goToImport') }}
               <ArrowRight class="size-4" :stroke-width="1.75" />
             </button>
           </div>

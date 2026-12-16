@@ -11,8 +11,11 @@ import {
   Volume2,
   X,
 } from 'lucide-vue-next';
+import { useI18n } from '@/i18n';
 import { toThumbnailUrl } from '@/services/tauri';
 import type { Clip, ClipDecision, RejectionReason, TranscriptSegment } from '@/types/project';
+
+const { locale, t, translateBackendText } = useI18n();
 
 const props = defineProps<{
   clip: Clip;
@@ -24,54 +27,57 @@ const emit = defineEmits<{
   'toggle-segment': [clipId: string, segmentId: number, excluded: boolean];
 }>();
 
-interface RejectionReasonInfo {
-  label: string;
-  tooltip: string;
+interface RejectionReasonKeyPair {
+  labelKey: string;
+  tooltipKey: string;
 }
 
-const REJECTION_REASON_INFO: Record<RejectionReason, RejectionReasonInfo> = {
+const REJECTION_REASON_KEYS: Record<RejectionReason, RejectionReasonKeyPair> = {
   tooShort: {
-    label: 'Zu kurz',
-    tooltip: 'Clip ist kürzer als die zulässige Mindestdauer.',
+    labelKey: 'review.rejection.tooShortLabel',
+    tooltipKey: 'review.rejection.tooShortTooltip',
   },
   tooBlurry: {
-    label: 'Unscharf',
-    tooltip: 'Erkannte Bewegungs- oder Fokusunschärfe im Bild.',
+    labelKey: 'review.rejection.tooBlurryLabel',
+    tooltipKey: 'review.rejection.tooBlurryTooltip',
   },
   tooShaky: {
-    label: 'Verwackelt',
-    tooltip: 'Starke Kamerabewegung bzw. Verwacklung erkannt.',
+    labelKey: 'review.rejection.tooShakyLabel',
+    tooltipKey: 'review.rejection.tooShakyTooltip',
   },
   underexposed: {
-    label: 'Unterbelichtet',
-    tooltip: 'Bild ist überwiegend zu dunkel belichtet.',
+    labelKey: 'review.rejection.underexposedLabel',
+    tooltipKey: 'review.rejection.underexposedTooltip',
   },
   overexposed: {
-    label: 'Überbelichtet',
-    tooltip: 'Bild enthält stark ausgebrannte, zu helle Bereiche.',
+    labelKey: 'review.rejection.overexposedLabel',
+    tooltipKey: 'review.rejection.overexposedTooltip',
   },
   mostlyBlack: {
-    label: 'Meist schwarz',
-    tooltip: 'Clip besteht überwiegend aus schwarzen Bildern.',
+    labelKey: 'review.rejection.mostlyBlackLabel',
+    tooltipKey: 'review.rejection.mostlyBlackTooltip',
   },
   mostlyFrozen: {
-    label: 'Standbild',
-    tooltip: 'Nahezu keine Bildänderung (Standbild oder eingefrorenes Video).',
+    labelKey: 'review.rejection.mostlyFrozenLabel',
+    tooltipKey: 'review.rejection.mostlyFrozenTooltip',
   },
   lowOverallQuality: {
-    label: 'Geringe Qualität',
-    tooltip: 'Gesamtbewertung der Bild- und Tonanalyse liegt unter dem Schwellenwert.',
+    labelKey: 'review.rejection.lowOverallQualityLabel',
+    tooltipKey: 'review.rejection.lowOverallQualityTooltip',
   },
   probeFailed: {
-    label: 'Metadaten-Fehler',
-    tooltip: 'Technische Metadaten konnten mit FFprobe nicht gelesen werden.',
+    labelKey: 'review.rejection.probeFailedLabel',
+    tooltipKey: 'review.rejection.probeFailedTooltip',
   },
 };
 
-const dateFormatter = new Intl.DateTimeFormat('de-DE', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
+const dateFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(locale.value === 'de' ? 'de-DE' : locale.value, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }),
+);
 
 const activeThumbIndex = ref(0);
 const showTranscript = ref(false);
@@ -141,7 +147,7 @@ const resolutionFpsLabel = computed(() => {
   } else if (meta.width > 0 && meta.height > 0) {
     resLabel = `${meta.width}x${meta.height}`;
   } else {
-    resLabel = 'Unbekannt';
+    resLabel = t('common.unknown');
   }
 
   if (meta.fpsDen > 0 && meta.fpsNum > 0) {
@@ -172,8 +178,8 @@ const scoreInfo = computed(() => {
     colorClass = 'badge-warning';
   }
   return {
-    label: `Score ${pct}`,
-    tooltip: `Qualitätsbewertung der Analyse (${pct} von 100 Punkten)`,
+    label: t('review.card.scoreLabel', { score: pct }),
+    tooltip: t('review.card.scoreTooltip', { score: pct }),
     colorClass,
   };
 });
@@ -187,7 +193,7 @@ const formattedCreationTime = computed(() => {
   if (Number.isNaN(parsed.getTime())) {
     return raw;
   }
-  return dateFormatter.format(parsed);
+  return dateFormatter.value.format(parsed);
 });
 
 const metadataLine = computed(() => {
@@ -196,18 +202,18 @@ const metadataLine = computed(() => {
     parts.push(formattedCreationTime.value);
   }
   if (props.clip.metadata?.cameraModel) {
-    parts.push(props.clip.metadata.cameraModel);
+    parts.push(translateBackendText(props.clip.metadata.cameraModel));
   }
   return parts.join(' · ');
 });
 
 const rejectionBadges = computed(() =>
   props.clip.rejectionReasons.map((reason) => {
-    const info = REJECTION_REASON_INFO[reason];
+    const keys = REJECTION_REASON_KEYS[reason];
     return {
       reason,
-      label: info?.label ?? reason,
-      tooltip: info?.tooltip ?? reason,
+      label: keys ? t(keys.labelKey) : translateBackendText(reason),
+      tooltip: keys ? t(keys.tooltipKey) : translateBackendText(reason),
     };
   }),
 );
@@ -278,7 +284,7 @@ function toggleSegment(segment: TranscriptSegment): void {
       <img
         v-if="currentThumbUrl"
         :src="currentThumbUrl"
-        :alt="`Vorschau für ${fileName}`"
+        :alt="t('review.card.previewAlt', { fileName })"
         class="h-full w-full"
         :class="isPortrait ? 'bg-neutral object-contain' : 'object-cover'"
         loading="lazy"
@@ -292,10 +298,10 @@ function toggleSegment(segment: TranscriptSegment): void {
         <span class="font-medium">
           {{
             clip.probeError
-              ? 'Vorschau nicht verfügbar'
+              ? t('review.card.previewUnavailable')
               : clip.thumbnails.length > 0
-                ? 'Vorschau nur in Desktop-App'
-                : 'Keine Vorschau geladen'
+                ? t('review.card.previewDesktopOnly')
+                : t('review.card.noPreviewLoaded')
           }}
         </span>
       </div>
@@ -307,14 +313,14 @@ function toggleSegment(segment: TranscriptSegment): void {
           class="badge badge-warning badge-xs gap-1 font-medium shadow-sm"
         >
           <Star class="h-3 w-3" :stroke-width="1.75" />
-          <span>Favorit</span>
+          <span>{{ t('review.card.favorite') }}</span>
         </span>
         <span
           v-else-if="clip.decision === 'rejected'"
           class="badge badge-error badge-xs gap-1 font-medium shadow-sm"
         >
           <X class="h-3 w-3" :stroke-width="1.75" />
-          <span>Aussortiert</span>
+          <span>{{ t('review.card.rejected') }}</span>
         </span>
       </div>
 
@@ -364,7 +370,7 @@ function toggleSegment(segment: TranscriptSegment): void {
         <p v-if="metadataLine" class="truncate text-xs text-base-content/75" :title="metadataLine">
           {{ metadataLine }}
         </p>
-        <p v-else class="text-xs text-base-content/75">Keine Aufnahmedaten vorhanden</p>
+        <p v-else class="text-xs text-base-content/75">{{ t('review.card.noCaptureMetadata') }}</p>
       </div>
 
       <!-- Technische Badges -->
@@ -375,32 +381,32 @@ function toggleSegment(segment: TranscriptSegment): void {
         <span
           v-if="isHdr"
           class="badge badge-soft badge-accent badge-xs"
-          title="High Dynamic Range – erweiterter Kontrast- und Farbumfang"
+          :title="t('review.card.hdrTooltip')"
         >
           HDR
         </span>
         <span
           v-if="isPortrait"
           class="badge badge-soft badge-warning badge-xs"
-          title="Hochformat-Clip (9:16) – wird im 16:9-Schnitt gemäß der Hochformat-Regel eingepasst"
+          :title="t('review.card.portraitTooltip')"
         >
-          Hochformat 9:16
+          {{ t('review.card.portraitBadge') }}
         </span>
         <span
           v-if="hasSpeech"
           class="badge badge-soft badge-info badge-xs gap-1"
-          title="Erkannter Originalton bzw. Sprache – wird beim Schnitt bevorzugt erhalten"
+          :title="t('review.card.speechTooltip')"
         >
           <Volume2 class="h-3 w-3 shrink-0" :stroke-width="1.75" />
-          <span>O-Ton / Sprache</span>
+          <span>{{ t('review.card.speechBadge') }}</span>
         </span>
         <span
           v-if="hasEndClick"
           class="badge badge-soft badge-warning badge-xs gap-1"
-          title="Auffälliges Klick- oder Bediengeräusch am Clipende erkannt (wird ggf. gekürzt)"
+          :title="t('review.card.endClickTooltip')"
         >
           <AlertTriangle class="h-3 w-3 shrink-0" :stroke-width="1.75" />
-          <span>End-Klick</span>
+          <span>{{ t('review.card.endClickBadge') }}</span>
         </span>
       </div>
 
@@ -421,10 +427,10 @@ function toggleSegment(segment: TranscriptSegment): void {
         <span
           v-if="clip.probeError"
           class="badge badge-outline badge-error badge-xs max-w-full gap-1 truncate"
-          :title="clip.probeError"
+          :title="translateBackendText(clip.probeError)"
         >
           <AlertTriangle class="h-3 w-3 shrink-0" :stroke-width="1.75" />
-          <span class="truncate">{{ clip.probeError }}</span>
+          <span class="truncate">{{ translateBackendText(clip.probeError) }}</span>
         </span>
       </div>
 
@@ -438,7 +444,7 @@ function toggleSegment(segment: TranscriptSegment): void {
           @click="showTranscript = !showTranscript"
         >
           <Captions class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" />
-          <span>Transkript ({{ transcriptSegments.length }})</span>
+          <span>{{ t('review.card.transcriptCount', { count: transcriptSegments.length }) }}</span>
         </button>
 
         <div
@@ -464,15 +470,19 @@ function toggleSegment(segment: TranscriptSegment): void {
                 v-if="hasFillerWord(seg)"
                 class="badge badge-warning badge-soft badge-xs ml-1.5 align-middle"
               >
-                Füllwort
+                {{ t('review.card.fillerWord') }}
               </span>
             </div>
             <button
               type="button"
               class="btn btn-xs btn-ghost btn-square shrink-0"
               :disabled="disabled"
-              :title="seg.excluded ? 'Satz wieder einschließen' : 'Satz ausschließen'"
-              :aria-label="seg.excluded ? 'Satz wieder einschließen' : 'Satz ausschließen'"
+              :title="
+                seg.excluded ? t('review.card.includeSegment') : t('review.card.excludeSegment')
+              "
+              :aria-label="
+                seg.excluded ? t('review.card.includeSegment') : t('review.card.excludeSegment')
+              "
               @click="toggleSegment(seg)"
             >
               <Eye
@@ -496,7 +506,7 @@ function toggleSegment(segment: TranscriptSegment): void {
           @click="decide('favorite')"
         >
           <Star class="h-3.5 w-3.5" :stroke-width="1.75" />
-          <span>Favorit</span>
+          <span>{{ t('review.card.favorite') }}</span>
         </button>
         <button
           type="button"
@@ -506,7 +516,9 @@ function toggleSegment(segment: TranscriptSegment): void {
           @click="decide('keep')"
         >
           <Check class="h-3.5 w-3.5" :stroke-width="1.75" />
-          <span>{{ clip.decision === 'rejected' ? 'Wieder aufnehmen' : 'Behalten' }}</span>
+          <span>{{
+            clip.decision === 'rejected' ? t('review.card.restore') : t('review.card.keep')
+          }}</span>
         </button>
         <button
           type="button"
@@ -516,7 +528,7 @@ function toggleSegment(segment: TranscriptSegment): void {
           @click="decide('rejected')"
         >
           <X class="h-3.5 w-3.5" :stroke-width="1.75" />
-          <span>Aussortieren</span>
+          <span>{{ t('review.card.reject') }}</span>
         </button>
       </div>
     </div>

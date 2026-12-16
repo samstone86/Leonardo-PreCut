@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
+import { t, translateBackendText } from '@/i18n';
 import type {
   AppInfo,
   AppTab,
@@ -142,11 +143,11 @@ export const useProjectStore = defineStore('project', () => {
   }
 
   function setError(message: string): void {
-    errorMessage.value = message;
+    errorMessage.value = translateBackendText(message);
   }
 
   function setStatus(message: string): void {
-    statusMessage.value = message;
+    statusMessage.value = translateBackendText(message);
   }
 
   function setActiveTab(tab: AppTab): void {
@@ -176,7 +177,7 @@ export const useProjectStore = defineStore('project', () => {
       if (!unlistenProgress) {
         unlistenProgress = await listenJobProgress((event) => {
           if (event.cancelled) {
-            statusMessage.value = 'Vorgang wurde abgebrochen.';
+            statusMessage.value = t('store.jobCancelled');
             progress.value = null;
             busyLabel.value = null;
             isBusy.value = false;
@@ -193,7 +194,7 @@ export const useProjectStore = defineStore('project', () => {
         });
       }
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
     }
   }
 
@@ -208,17 +209,17 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'Projekt wird erstellt…';
+    busyLabel.value = t('store.creatingProject');
     try {
       const created = await createProjectIpc(name, projectDir);
       project.value = created;
       cameraSummaries.value = [];
       resetProjectCaches();
       lastExportPath.value = null;
-      statusMessage.value = `Projekt „${created.name}“ wurde erstellt.`;
+      statusMessage.value = t('store.projectCreated', { name: created.name });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -230,17 +231,17 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'Projekt wird geöffnet…';
+    busyLabel.value = t('store.openingProject');
     try {
       const opened = await openProjectIpc(projectDir);
       project.value = opened;
       resetProjectCaches();
       lastExportPath.value = null;
       await refreshCameraSummaries();
-      statusMessage.value = `Projekt „${opened.name}“ wurde geöffnet.`;
+      statusMessage.value = t('store.projectOpened', { name: opened.name });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -252,13 +253,13 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'Projekt wird gespeichert…';
+    busyLabel.value = t('store.savingProject');
     try {
       await saveProjectIpc();
-      statusMessage.value = 'Projekt wurde gespeichert.';
+      statusMessage.value = t('store.projectSaved');
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -269,12 +270,12 @@ export const useProjectStore = defineStore('project', () => {
   async function updateRules(rules: CutRules): Promise<boolean> {
     clearError();
     isBusy.value = true;
-    busyLabel.value = 'Schnittregeln werden gespeichert…';
+    busyLabel.value = t('store.savingRules');
     try {
       project.value = await updateCutRulesIpc(rules);
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -285,12 +286,12 @@ export const useProjectStore = defineStore('project', () => {
   async function updateTimeline(timeline: TimelineSettings): Promise<boolean> {
     clearError();
     isBusy.value = true;
-    busyLabel.value = 'Timeline-Einstellungen werden gespeichert…';
+    busyLabel.value = t('store.savingTimeline');
     try {
       project.value = await updateTimelineSettingsIpc(timeline);
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -328,7 +329,7 @@ export const useProjectStore = defineStore('project', () => {
           }
         }
       } catch (err) {
-        errorMessage.value = formatIpcError(err);
+        errorMessage.value = translateBackendText(formatIpcError(err));
         ok = false;
       } finally {
         exportOptionsSavePromise = null;
@@ -347,7 +348,7 @@ export const useProjectStore = defineStore('project', () => {
     try {
       cameraSummaries.value = await getCameraSummariesIpc();
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
     }
   }
 
@@ -355,14 +356,14 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'Kamera-Zeitversatz wird gespeichert…';
+    busyLabel.value = t('store.savingCameraOffsets');
     try {
       project.value = await updateCameraOffsetsIpc(offsets);
       await refreshCameraSummaries();
-      statusMessage.value = 'Kamera-Zeitversatz gespeichert.';
+      statusMessage.value = t('store.cameraOffsetsSaved');
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -397,16 +398,16 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'FCPXML wird importiert…';
+    busyLabel.value = t('store.importingFcpxml');
     try {
       const updated = await importFcpxmlIpc(fcpxmlPath);
       project.value = updated;
       resetProjectCaches();
       await refreshCameraSummaries();
-      statusMessage.value = `FCPXML importiert: ${updated.clips.length} Clips im Projekt.`;
+      statusMessage.value = t('store.fcpxmlImported', { count: updated.clips.length });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -423,15 +424,15 @@ export const useProjectStore = defineStore('project', () => {
     progress.value = null;
     isCancelling.value = false;
     isBusy.value = true;
-    busyLabel.value = 'Ordner werden importiert…';
+    busyLabel.value = t('store.importingFolders');
     try {
       const updated = await importFoldersIpc(folderPaths);
       project.value = updated;
       await refreshCameraSummaries();
-      statusMessage.value = `Ordner importiert: ${updated.clips.length} Clips im Projekt.`;
+      statusMessage.value = t('store.foldersImported', { count: updated.clips.length });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       progress.value = null;
@@ -447,15 +448,15 @@ export const useProjectStore = defineStore('project', () => {
     progress.value = null;
     isCancelling.value = false;
     isBusy.value = true;
-    busyLabel.value = 'Metadaten & Vorschaubilder werden geladen…';
+    busyLabel.value = t('store.probingClips');
     try {
       const updated = await probeMissingClipsIpc();
       project.value = updated;
       await refreshCameraSummaries();
-      statusMessage.value = `Metadaten & Vorschaubilder aktualisiert (${updated.clips.length} Clips im Projekt).`;
+      statusMessage.value = t('store.clipsProbed', { count: updated.clips.length });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       progress.value = null;
@@ -471,16 +472,16 @@ export const useProjectStore = defineStore('project', () => {
     progress.value = null;
     isCancelling.value = false;
     isBusy.value = true;
-    busyLabel.value = 'Bild- & Tonanalyse läuft…';
+    busyLabel.value = t('store.analyzingClips');
     try {
       const updated = await analyzeClipsIpc();
       project.value = updated;
       const analyzed = updated.clips.filter((clip) => clip.analysis !== null).length;
       const probed = updated.clips.filter((clip) => clip.metadata !== null).length;
-      statusMessage.value = `Bild- & Tonanalyse abgeschlossen (${analyzed} / ${probed} Clips analysiert).`;
+      statusMessage.value = t('store.clipsAnalyzed', { analyzed, probed });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       progress.value = null;
@@ -496,7 +497,7 @@ export const useProjectStore = defineStore('project', () => {
     progress.value = null;
     isCancelling.value = false;
     isBusy.value = true;
-    busyLabel.value = 'Vorschau-Proxys werden erstellt…';
+    busyLabel.value = t('store.generatingProxies');
     try {
       const result = await generateProxiesIpc();
       const nextMap: Record<string, string> = { ...proxyPathsByClipId.value };
@@ -506,15 +507,24 @@ export const useProjectStore = defineStore('project', () => {
       proxyPathsByClipId.value = nextMap;
       lastProxyResult.value = result;
       if (result.cancelled) {
-        statusMessage.value = `Proxy-Erstellung abgebrochen (${result.generated} erstellt, ${result.reused} wiederverwendet).`;
+        statusMessage.value = t('store.proxiesCancelled', {
+          generated: result.generated,
+          reused: result.reused,
+        });
       } else {
         const failedPart =
-          result.failed.length > 0 ? `, ${result.failed.length} fehlgeschlagen` : '';
-        statusMessage.value = `Vorschau-Proxys bereit: ${result.generated} erstellt, ${result.reused} wiederverwendet${failedPart}.`;
+          result.failed.length > 0
+            ? t('store.proxiesFailedSuffix', { failed: result.failed.length })
+            : '';
+        statusMessage.value = t('store.proxiesReady', {
+          generated: result.generated,
+          reused: result.reused,
+          failedPart,
+        });
       }
       return result;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return null;
     } finally {
       progress.value = null;
@@ -538,7 +548,7 @@ export const useProjectStore = defineStore('project', () => {
       };
       return peaks;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return null;
     }
   }
@@ -550,14 +560,14 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'Musikdateien werden importiert…';
+    busyLabel.value = t('store.importingMusic');
     try {
       const updated = await importMusicFilesIpc(paths);
       project.value = updated;
-      statusMessage.value = `Musik importiert: ${updated.musicTracks.length} Titel im Projekt.`;
+      statusMessage.value = t('store.musicImported', { count: updated.musicTracks.length });
       return updated;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return null;
     } finally {
       busyLabel.value = null;
@@ -568,12 +578,12 @@ export const useProjectStore = defineStore('project', () => {
   async function updateMusicTracks(musicTracks: MusicTrack[]): Promise<void> {
     clearError();
     isBusy.value = true;
-    busyLabel.value = 'Musik-Tracks werden gespeichert…';
+    busyLabel.value = t('store.savingMusicTracks');
     try {
       const updated = await updateMusicTracksIpc(musicTracks);
       project.value = updated;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
     } finally {
       busyLabel.value = null;
       isBusy.value = false;
@@ -590,7 +600,7 @@ export const useProjectStore = defineStore('project', () => {
       project.value = await setClipDecisionIpc(clipId, decision);
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     }
   }
@@ -599,16 +609,16 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'Schnittplan wird berechnet…';
+    busyLabel.value = t('store.generatingCutPlan');
     try {
       const updated = await generateCutPlanIpc();
       project.value = updated;
       const entries = updated.lastCutPlan?.entries.length ?? 0;
       const excluded = updated.lastCutPlan?.excludedClipIds.length ?? 0;
-      statusMessage.value = `Schnittplan erstellt: ${entries} Clips übernommen, ${excluded} ausgeschlossen.`;
+      statusMessage.value = t('store.cutPlanGenerated', { entries, excluded });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       busyLabel.value = null;
@@ -634,15 +644,15 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     if (!isTauri.value) {
-      setStatus('Neuberechnung benötigt die Desktop-App (Tauri).');
+      setStatus(t('store.recalculateRequiresTauri'));
       return;
     }
     isBusy.value = true;
-    busyLabel.value = 'Schnittplan wird neu berechnet…';
+    busyLabel.value = t('store.recalculatingCutPlan');
     try {
       const updated = await recalculateCutPlanIpc();
       project.value = updated;
-      setStatus('Schnittplan neu berechnet (gesperrte Clips beibehalten).');
+      setStatus(t('store.cutPlanRecalculated'));
     } catch (err) {
       setError(formatIpcError(err));
     } finally {
@@ -655,7 +665,7 @@ export const useProjectStore = defineStore('project', () => {
     clearError();
     clearStatus();
     isBusy.value = true;
-    busyLabel.value = 'FCPXML wird exportiert…';
+    busyLabel.value = t('store.exportingFcpxml');
     try {
       const hadCutPlan = project.value?.lastCutPlan !== null;
       const exportedPath = await exportFcpxmlIpc(outputPath);
@@ -668,7 +678,7 @@ export const useProjectStore = defineStore('project', () => {
       lastExportPath.value = exportedPath;
       return exportedPath;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return null;
     } finally {
       busyLabel.value = null;
@@ -682,7 +692,7 @@ export const useProjectStore = defineStore('project', () => {
       await revealInFolderIpc(path);
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     }
   }
@@ -691,7 +701,7 @@ export const useProjectStore = defineStore('project', () => {
     try {
       whisperStatus.value = await getWhisperStatusIpc();
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
     }
   }
 
@@ -701,13 +711,13 @@ export const useProjectStore = defineStore('project', () => {
     progress.value = null;
     isCancelling.value = false;
     isBusy.value = true;
-    busyLabel.value = `Whisper-Modell (${model}) wird heruntergeladen…`;
+    busyLabel.value = t('store.downloadingWhisperModel', { model });
     try {
       whisperStatus.value = await downloadWhisperModelIpc(model);
-      statusMessage.value = `Whisper-Modell „${model}“ wurde heruntergeladen.`;
+      statusMessage.value = t('store.whisperModelDownloaded', { model });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       progress.value = null;
@@ -723,17 +733,17 @@ export const useProjectStore = defineStore('project', () => {
     progress.value = null;
     isCancelling.value = false;
     isBusy.value = true;
-    busyLabel.value = 'Clips werden transkribiert…';
+    busyLabel.value = t('store.transcribingClips');
     try {
       const updated = await transcribeClipsIpc();
       project.value = updated;
       const transcribed = updated.clips.filter(
         (clip) => clip.transcript !== null && clip.transcript !== undefined,
       ).length;
-      statusMessage.value = `Transkription abgeschlossen (${transcribed} Clips transkribiert).`;
+      statusMessage.value = t('store.clipsTranscribed', { count: transcribed });
       return true;
     } catch (err) {
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     } finally {
       progress.value = null;
@@ -767,7 +777,7 @@ export const useProjectStore = defineStore('project', () => {
       if (targetSegment && previousExcluded !== undefined) {
         targetSegment.excluded = previousExcluded;
       }
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
       return false;
     }
   }
@@ -779,7 +789,7 @@ export const useProjectStore = defineStore('project', () => {
       await cancelCurrentJobIpc();
     } catch (err) {
       isCancelling.value = false;
-      errorMessage.value = formatIpcError(err);
+      errorMessage.value = translateBackendText(formatIpcError(err));
     }
   }
 

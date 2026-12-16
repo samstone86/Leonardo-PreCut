@@ -14,12 +14,14 @@ import {
 } from 'lucide-vue-next';
 import CameraSyncPanel from '@/components/CameraSyncPanel.vue';
 import ClipCard from '@/components/ClipCard.vue';
+import { useI18n } from '@/i18n';
 import { formatOffsetSecs, useProjectStore } from '@/stores/projectStore';
 import { createInsertClipCommand, useTimelineHistoryStore } from '@/stores/timelineHistoryStore';
 import type { Clip, ClipDecision, SortOrder } from '@/types/project';
 
 type ClipFilter = 'all' | 'keep' | 'rejected' | 'favorite' | 'portrait';
 
+const { locale, t, translateBackendText } = useI18n();
 const store = useProjectStore();
 const history = useTimelineHistoryStore();
 
@@ -57,18 +59,21 @@ const counts = computed(() => {
   };
 });
 
-const filterOptions: Array<{ id: ClipFilter; label: string }> = [
-  { id: 'all', label: 'Alle' },
-  { id: 'keep', label: 'Gut' },
-  { id: 'rejected', label: 'Aussortiert' },
-  { id: 'favorite', label: 'Favoriten' },
-  { id: 'portrait', label: 'Hochformat' },
-];
+const filterOptions = computed<Array<{ id: ClipFilter; label: string }>>(() => [
+  { id: 'all', label: t('review.filters.all') },
+  { id: 'keep', label: t('review.filters.keep') },
+  { id: 'rejected', label: t('review.filters.rejected') },
+  { id: 'favorite', label: t('review.filters.favorite') },
+  { id: 'portrait', label: t('review.filters.portrait') },
+]);
 
-const dateTimeFormatter = new Intl.DateTimeFormat('de-DE', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
+const dateTimeFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(locale.value === 'de' ? 'de-DE' : locale.value, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }),
+);
 
 function getChronologicalTimestamp(clip: Clip): number {
   const effectiveMs = store.getEffectiveClipTimestampMs(clip);
@@ -98,13 +103,13 @@ const cutPlanReasonByClipId = computed<Record<string, ClipPlanReason>>(() => {
   if (plan.skippedClipReasons) {
     for (const [clipId, reason] of Object.entries(plan.skippedClipReasons)) {
       if (reason) {
-        map[clipId] = { kind: 'skipped', text: reason };
+        map[clipId] = { kind: 'skipped', text: translateBackendText(reason) };
       }
     }
   }
   for (const entry of plan.entries) {
     if (entry.skipOrMoveReason) {
-      map[entry.clipId] = { kind: 'moved', text: entry.skipOrMoveReason };
+      map[entry.clipId] = { kind: 'moved', text: translateBackendText(entry.skipOrMoveReason) };
     } else {
       delete map[entry.clipId];
     }
@@ -123,13 +128,13 @@ function getClipSyncInfo(clip: Clip): ClipSyncInfo | null {
     return null;
   }
   const rawMs = Date.parse(raw);
-  const originalLabel = Number.isNaN(rawMs) ? raw : dateTimeFormatter.format(new Date(rawMs));
-  const effectiveLabel = dateTimeFormatter.format(new Date(effectiveMs));
+  const originalLabel = Number.isNaN(rawMs) ? raw : dateTimeFormatter.value.format(new Date(rawMs));
+  const effectiveLabel = dateTimeFormatter.value.format(new Date(effectiveMs));
   const offsetLabel = formatOffsetSecs(offsetSecs);
   return {
     effectiveLabel,
     offsetLabel,
-    tooltip: `Originalzeit: ${originalLabel} (Versatz ${offsetLabel})`,
+    tooltip: t('review.originalTimeTooltip', { original: originalLabel, offset: offsetLabel }),
   };
 }
 
@@ -246,7 +251,7 @@ function handleAddToTimeline(clip: Clip): void {
     void store.saveCutPlan(store.project.lastCutPlan);
   }
   const fileName = extractFileName(clip.sourcePath);
-  store.setStatus(`"${fileName}" zur Timeline hinzugefügt.`);
+  store.setStatus(t('review.addedToTimelineStatus', { fileName }));
 }
 </script>
 
@@ -256,7 +261,11 @@ function handleAddToTimeline(clip: Clip): void {
     <section class="glass-panel-strong shrink-0 rounded-box px-4 py-3">
       <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <!-- Filter Pill Group + Zähler -->
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Clip-Filter">
+        <div
+          class="flex flex-wrap items-center gap-1.5"
+          role="group"
+          :aria-label="t('review.clipFilterGroup')"
+        >
           <button
             v-for="option in filterOptions"
             :key="option.id"
@@ -285,8 +294,8 @@ function handleAddToTimeline(clip: Clip): void {
               v-model="searchQuery"
               type="search"
               class="grow"
-              placeholder="Dateiname, Kamera oder Transkript suchen…"
-              aria-label="Dateiname, Kamera oder Transkript suchen"
+              :placeholder="t('review.searchPlaceholder')"
+              :aria-label="t('review.searchAria')"
             />
           </label>
 
@@ -294,22 +303,22 @@ function handleAddToTimeline(clip: Clip): void {
             v-if="hasActiveFilters"
             type="button"
             class="btn btn-sm btn-ghost"
-            title="Filter zurücksetzen"
+            :title="t('review.resetFiltersTitle')"
             @click="resetFilters"
           >
             <RotateCcw class="h-3.5 w-3.5" :stroke-width="1.75" />
-            <span>Zurücksetzen</span>
+            <span>{{ t('common.reset') }}</span>
           </button>
 
           <select
             id="review-sort"
             v-model="selectedSort"
             class="select select-sm w-full sm:w-52"
-            aria-label="Sortierung"
+            :aria-label="t('review.sortAria')"
           >
-            <option value="chronological">Aufnahmezeit (chronologisch)</option>
-            <option value="timelineOrder">Timeline-Reihenfolge</option>
-            <option value="score">Score</option>
+            <option value="chronological">{{ t('review.sort.chronological') }}</option>
+            <option value="timelineOrder">{{ t('review.sort.timelineOrder') }}</option>
+            <option value="score">{{ t('review.sort.score') }}</option>
           </select>
 
           <button
@@ -321,7 +330,7 @@ function handleAddToTimeline(clip: Clip): void {
             @click="store.analyzeClips()"
           >
             <Sparkles class="h-4 w-4" :stroke-width="1.75" />
-            <span>Clips analysieren</span>
+            <span>{{ t('review.analyzeClips') }}</span>
             <span class="badge badge-xs badge-soft">
               {{ store.analyzedClipCount }} / {{ store.probedClipCount }}
             </span>
@@ -335,7 +344,7 @@ function handleAddToTimeline(clip: Clip): void {
             @click="store.transcribeClips()"
           >
             <Captions class="h-4 w-4" :stroke-width="1.75" />
-            <span>Transkribieren</span>
+            <span>{{ t('review.transcribe') }}</span>
             <span class="badge badge-xs badge-soft">
               {{ transcribedClipCount }} / {{ store.probedClipCount }}
             </span>
@@ -350,7 +359,7 @@ function handleAddToTimeline(clip: Clip): void {
             @click="showSyncDrawer = !showSyncDrawer"
           >
             <Clock class="h-4 w-4" :stroke-width="1.75" />
-            <span>Kamera-Sync</span>
+            <span>{{ t('review.cameraSync') }}</span>
             <span
               v-if="activeCameraOffsetCount > 0"
               class="badge badge-xs badge-primary badge-soft font-mono"
@@ -366,7 +375,7 @@ function handleAddToTimeline(clip: Clip): void {
             :class="isReviewStepReady ? 'btn-studio-primary glow-primary' : 'btn-primary'"
             @click="store.setActiveTab('rules')"
           >
-            <span>Weiter zu Regeln</span>
+            <span>{{ t('review.nextToRules') }}</span>
             <ArrowRight class="h-4 w-4" :stroke-width="1.75" />
           </button>
         </div>
@@ -380,7 +389,7 @@ function handleAddToTimeline(clip: Clip): void {
       class="alert alert-info alert-soft shrink-0 py-2 text-sm sm:alert-horizontal"
     >
       <span>
-        Noch keine Clips analysiert – Score-Sortierung verwendet aktuell die Aufnahmezeit.
+        {{ t('review.scoreSortNoAnalysisHint') }}
       </span>
     </div>
 
@@ -391,9 +400,11 @@ function handleAddToTimeline(clip: Clip): void {
       class="alert alert-info alert-soft shrink-0 py-2.5 sm:alert-horizontal"
     >
       <span>
-        {{ store.unprobedClipCount }}
-        {{ store.unprobedClipCount === 1 ? 'Clip hat' : 'Clips haben' }} noch keine Metadaten oder
-        Vorschaubilder.
+        {{
+          store.unprobedClipCount === 1
+            ? t('review.unprobedSingle', { count: store.unprobedClipCount })
+            : t('review.unprobedPlural', { count: store.unprobedClipCount })
+        }}
       </span>
       <button
         type="button"
@@ -402,7 +413,7 @@ function handleAddToTimeline(clip: Clip): void {
         @click="store.probeMissingClips()"
       >
         <Download class="h-4 w-4" :stroke-width="1.75" />
-        <span>Metadaten &amp; Vorschaubilder laden ({{ store.unprobedClipCount }} Clips)</span>
+        <span>{{ t('import.loadMetadataAndThumbs', { count: store.unprobedClipCount }) }}</span>
       </button>
     </div>
 
@@ -414,7 +425,7 @@ function handleAddToTimeline(clip: Clip): void {
         <section
           v-if="displayedClips.length > 0"
           class="grid grid-cols-[repeat(auto-fill,minmax(265px,1fr))] gap-4"
-          aria-label="Clip-Übersicht"
+          :aria-label="t('review.clipGridAria')"
         >
           <div v-for="clip in displayedClips" :key="clip.id" class="flex min-w-0 flex-col gap-1.5">
             <ClipCard
@@ -444,9 +455,9 @@ function handleAddToTimeline(clip: Clip): void {
             >
               <span class="flex min-w-0 items-center gap-1.5 text-base-content/80">
                 <Clock class="h-3.5 w-3.5 shrink-0 text-primary" :stroke-width="1.75" />
-                <span class="truncate"
-                  >Korrigiert: {{ getClipSyncInfo(clip)?.effectiveLabel }}</span
-                >
+                <span class="truncate">{{
+                  t('review.correctedTime', { time: getClipSyncInfo(clip)?.effectiveLabel ?? '' })
+                }}</span>
               </span>
               <span class="badge badge-xs badge-primary badge-soft shrink-0 font-mono">
                 ({{ getClipSyncInfo(clip)?.offsetLabel }})
@@ -460,7 +471,7 @@ function handleAddToTimeline(clip: Clip): void {
                 @click="handleAddToTimeline(clip)"
               >
                 <Plus class="h-3.5 w-3.5" :stroke-width="1.75" />
-                <span>In Timeline</span>
+                <span>{{ t('review.addToTimeline') }}</span>
               </button>
             </div>
           </div>
@@ -470,14 +481,14 @@ function handleAddToTimeline(clip: Clip): void {
         <section v-else-if="clips.length > 0" class="card glass-panel">
           <div class="card-body items-center py-14 text-center">
             <Search class="h-8 w-8 text-base-content/50" :stroke-width="1.75" />
-            <h2 class="card-title text-base">Keine Clips für die aktuelle Auswahl</h2>
+            <h2 class="card-title text-base">{{ t('review.noFilterMatchesTitle') }}</h2>
             <p class="max-w-md text-sm text-base-content/75">
-              Für den gewählten Filter oder Suchbegriff wurden keine passenden Clips gefunden.
+              {{ t('review.noFilterMatchesDesc') }}
             </p>
             <div class="card-actions pt-2">
               <button type="button" class="btn btn-sm btn-outline" @click="resetFilters">
                 <RotateCcw class="h-4 w-4" :stroke-width="1.75" />
-                <span>Filter zurücksetzen</span>
+                <span>{{ t('review.resetFilters') }}</span>
               </button>
             </div>
           </div>
@@ -488,18 +499,12 @@ function handleAddToTimeline(clip: Clip): void {
           <div class="card-body items-center py-16 text-center">
             <Film class="h-9 w-9 text-base-content/50" :stroke-width="1.75" />
             <h2 class="card-title">
-              {{ store.hasProject ? 'Noch keine Clips zum Sichten' : 'Kein Projekt geöffnet' }}
+              {{
+                store.hasProject ? t('review.emptyNoClipsTitle') : t('review.emptyNoProjectTitle')
+              }}
             </h2>
             <p class="max-w-lg text-sm text-base-content/75">
-              <template v-if="store.hasProject">
-                Importieren Sie im Schritt „1. Projekt &amp; Import“ Medienordner oder eine
-                DaVinci-Resolve-FCPXML-Timeline, um hier die Clip-Karten mit Hover-Vorschau,
-                Hochformat-Hinweis und Schnell-Aktionen zu sichten.
-              </template>
-              <template v-else>
-                Legen Sie im Schritt „1. Projekt &amp; Import“ zuerst ein Projekt an oder öffnen Sie
-                ein bestehendes Projekt.
-              </template>
+              {{ store.hasProject ? t('review.emptyNoClipsDesc') : t('review.emptyNoProjectDesc') }}
             </p>
             <div class="card-actions pt-2">
               <button
@@ -507,7 +512,7 @@ function handleAddToTimeline(clip: Clip): void {
                 class="btn btn-sm btn-studio-primary glow-primary"
                 @click="store.setActiveTab('import')"
               >
-                <span>Zu Projekt &amp; Import</span>
+                <span>{{ t('review.goToImport') }}</span>
                 <ArrowRight class="h-4 w-4" :stroke-width="1.75" />
               </button>
             </div>
@@ -519,19 +524,19 @@ function handleAddToTimeline(clip: Clip): void {
       <aside
         v-if="showSyncDrawer && store.probedClipCount > 0"
         class="glass-panel-strong studio-scroll w-full shrink-0 overflow-y-auto rounded-box p-4 lg:w-[420px]"
-        aria-label="Kamera-Sync"
+        :aria-label="t('review.cameraSync')"
       >
         <div
           class="mb-4 flex items-center justify-between gap-2 border-b border-base-content/10 pb-3"
         >
           <div class="flex items-center gap-2">
             <Clock class="h-4 w-4 text-primary shrink-0" :stroke-width="1.75" />
-            <h2 class="text-sm font-semibold tracking-tight">Kamera-Sync</h2>
+            <h2 class="text-sm font-semibold tracking-tight">{{ t('review.cameraSync') }}</h2>
           </div>
           <button
             type="button"
             class="btn btn-xs btn-ghost btn-square"
-            aria-label="Kamera-Sync schließen"
+            :aria-label="t('review.closeCameraSync')"
             @click="showSyncDrawer = false"
           >
             <X class="h-4 w-4" :stroke-width="1.75" />

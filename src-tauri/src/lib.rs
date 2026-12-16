@@ -116,6 +116,14 @@ pub struct WhisperStatus {
     pub models_dir: String,
 }
 
+/// A user-supplied locale JSON file loaded from `<app_data_dir>/locales/*.json`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CustomLocaleFile {
+    file_name: String,
+    content: String,
+}
+
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -2086,6 +2094,89 @@ async fn get_app_info(app: AppHandle) -> Result<AppInfo, String> {
     })
 }
 
+/// Lists user-supplied `*.json` locale files from `<app_data_dir>/locales/`.
+///
+/// Returns an empty list if the directory does not exist (never creates it eagerly).
+/// Unreadable files are skipped with a warning log.
+#[tauri::command]
+async fn list_custom_locales(app: AppHandle) -> Result<Vec<CustomLocaleFile>, String> {
+    let Ok(data_dir) = app.path().app_data_dir() else {
+        warn!("Could not resolve app_data_dir while listing custom locales");
+        return Ok(Vec::new());
+    };
+
+    let locales_dir = data_dir.join("locales");
+    if !locales_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let entries = match std::fs::read_dir(&locales_dir) {
+        Ok(entries) => entries,
+        Err(err) => {
+            warn!(
+                error = %err,
+                dir = %locales_dir.display(),
+                "Failed to read custom locales directory"
+            );
+            return Ok(Vec::new());
+        }
+    };
+
+    let mut files = Vec::new();
+    for entry_result in entries {
+        let entry = match entry_result {
+            Ok(entry) => entry,
+            Err(err) => {
+                warn!(
+                    error = %err,
+                    dir = %locales_dir.display(),
+                    "Skipping unreadable entry in custom locales directory"
+                );
+                continue;
+            }
+        };
+
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+
+        let is_json = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
+        if !is_json {
+            continue;
+        }
+
+        let Some(file_name) = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_string)
+        else {
+            warn!(
+                path = %path.display(),
+                "Skipping custom locale file with non-UTF-8 filename"
+            );
+            continue;
+        };
+
+        match std::fs::read_to_string(&path) {
+            Ok(content) => files.push(CustomLocaleFile { file_name, content }),
+            Err(err) => {
+                warn!(
+                    error = %err,
+                    path = %path.display(),
+                    "Skipping unreadable custom locale file"
+                );
+            }
+        }
+    }
+
+    files.sort_by(|a, b| a.file_name.cmp(&b.file_name));
+    Ok(files)
+}
+
 /// Configures and runs the Tauri desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -2130,6 +2221,7 @@ pub fn run() {
             reveal_in_folder,
             cancel_current_job,
             get_app_info,
+            list_custom_locales,
             get_whisper_status,
             download_whisper_model,
             transcribe_clips,
