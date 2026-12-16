@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Add repo-scoped cloud environment setup (`.agents/environment.json`) to install Linux Tauri dependencies, frontend packages, and placeholder FFmpeg sidecars automatically
 - Scaffold Milestone 1 desktop app foundation (cutcore, Tauri 2, Vue 3)
 - Implement rational time engine, RFC 3986 file:// URL codec, and FCPXML 1.9/1.10/1.11 import/export with Resolve 21 IPC/UI wiring
 - Implement recursive folder import, ffprobe metadata parsing, parallel 5-thumbnail generation with caching, and Sichten clip card grid with hover scrubbing

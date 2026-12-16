@@ -1,0 +1,3 @@
+{
+  "install": "set -euo pipefail; if command -v apt-get >/dev/null 2>&1; then missing=(); for pkg in libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev pkg-config; do dpkg -s \"$pkg\" >/dev/null 2>&1 || missing+=(\"$pkg\"); done; if [ \"${#missing[@]}\" -gt 0 ]; then sudo DEBIAN_FRONTEND=noninteractive apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \"${missing[@]}\"; fi; fi; npm ci; mkdir -p dist; target=$(rustc -vV | awk '/^host:/{print $2}'); if [ ! -f \"src-tauri/binaries/ffmpeg-$target\" ] || [ ! -f \"src-tauri/binaries/ffprobe-$target\" ]; then node scripts/fetch-ffmpeg-sidecars.mjs --target \"$target\" --placeholder; fi"
+}
