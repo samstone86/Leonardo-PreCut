@@ -39,6 +39,7 @@
 - Polish UI/UX across all 5 views (`main.css`, `App.vue`, `ImportView.vue`, `ReviewView.vue`, `ClipCard.vue`, `RulesView.vue`, `TimelineView.vue`, `ExportView.vue`): fix `ImportView` open-project flex-grow gap & collapsible project switcher, improve step-circle & input border contrast, add sticky single-CTA action bar & disabled dimming in `RulesView`, enlarge `TimelineView` toolbar/music targets (`btn-sm`) with global/clip grouping, and harden responsive `App` stepper & `ExportView` stats
 
 ### Fixed
+- Upgrade GitHub Pages workflow actions (`configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`) in `.github/workflows/pages.yml` to Node.js 24 to eliminate Node.js 20 deprecation warnings
 - Fix Trimm-Modus select/fieldset horizontal overflow caused by non-wrapping daisyUI `.label` hint text in `RulesView.vue` and `ImportView.vue`
 - Apply rustfmt formatting across Rust workspace to satisfy CI formatting checks
 - Fix rustfmt formatting in Milestone 13–15 Rust modules (`similarity.rs`, `variety.rs`, `audio_mix.rs`, `export.rs`, `src-tauri/src/lib.rs`)
