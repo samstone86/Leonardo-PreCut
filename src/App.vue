@@ -183,10 +183,10 @@ onUnmounted(() => {
             <span>{{ t('common.license') }}</span>
           </button>
           <span class="h-3 w-px bg-base-content/15" aria-hidden="true" />
-          <label class="inline-flex items-center gap-1 text-base-content/75">
+          <label class="inline-flex items-center gap-1.5 text-base-content/75">
             <Globe class="h-3.5 w-3.5 shrink-0" :stroke-width="1.75" aria-hidden="true" />
             <select
-              class="select select-xs h-6 min-h-0 border-0 bg-transparent px-1 text-xs font-medium text-base-content/85 focus:outline-none"
+              class="select select-xs lang-select h-6 min-h-0 rounded-md border-0 bg-transparent px-1.5 text-xs font-medium text-base-content/90 shadow-none"
               :value="locale"
               :aria-label="t('common.language')"
               @change="handleLocaleChange"
@@ -465,7 +465,7 @@ onUnmounted(() => {
           </div>
 
           <div
-            class="flex items-center gap-1.5 rounded-lg border border-base-content/10 bg-base-100/45 px-2 py-1"
+            class="flex items-center gap-1.5 rounded-lg border border-base-content/10 bg-base-100/45 px-2 py-1 focus-within:border-primary/50"
             :class="sidebarCollapsed ? 'flex-col justify-center gap-1 px-1 py-1.5' : ''"
             :title="t('common.language')"
           >
@@ -475,7 +475,7 @@ onUnmounted(() => {
               aria-hidden="true"
             />
             <select
-              class="select select-xs h-6 min-h-0 w-full border-0 bg-transparent text-xs text-base-content/85 focus:outline-none"
+              class="select select-xs lang-select h-6 min-h-0 w-full rounded-md border-0 bg-transparent text-xs text-base-content/90 shadow-none"
               :class="sidebarCollapsed ? 'px-0.5 text-[10px]' : 'flex-1 px-1'"
               :value="locale"
               :aria-label="t('common.language')"
