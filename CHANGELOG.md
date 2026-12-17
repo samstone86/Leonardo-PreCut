@@ -28,6 +28,7 @@
 - Add one-file-per-language desktop i18n system (`src/i18n/index.ts`, `src/locales/de.json`, `src/locales/en.json`) with Vite `import.meta.glob` drop-in discovery, runtime `<app_data_dir>/locales/*.json` custom locale loader (`list_custom_locales` Tauri IPC), language switcher in Welcome Studio & Sidebar, full UI/store/dialog wiring, and Vitest parity tests (`src/i18n/__tests__/i18n.test.ts`)
 
 ### Changed
+- Extract reusable media core (`time`, `url_codec`, `probe`, `thumbnails`, `peaks`, `proxies`, `whisper`, `audio_mix`, `fcpxml`, `ToolPaths`, strictly-LGPL encoder discovery, and `ffmpeg-render`) into standalone `leonardo-core` crate (`v0.1.0`) and switch `cutcore` + `src-tauri` to depend on it via Git dependency with local `.cargo/config.toml` patch support
 - Redesign the product website workflow preview (`website/index.html`, `website/styles.css`, `website/app.js`) into an authentic Leonardo PreCut desktop app replica with the left Studio Sidebar (project chip, 5 real app steps, FFmpeg status, mobile horizontal icon bar), stylized SVG travel scenes, and realistic layouts for all 5 views (Import, Review & Sync, Cut Rules, NLE Timeline & Music with Monitor + Inspector, and Resolve 21 Export)
 - Rebrand application, identifiers, icons, CI artifacts, and documentation to **Leonardo PreCut** with a new custom app logo
 - Upgrade GitHub Actions (`checkout`, `setup-node`, `cache`, `upload-artifact`, `download-artifact`) from `@v4` to Node 24-native `@v5` in `.github/workflows/ci.yml` to eliminate Node.js 20 deprecation warnings

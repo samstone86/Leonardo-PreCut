@@ -1,6 +1,7 @@
 # Rust / Cargo
 /target
 Cargo.lock
+.cargo/config.toml
 
 # Node / Vite / Frontend
 /node_modules

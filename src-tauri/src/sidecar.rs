@@ -4,6 +4,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 
 use cutcore::models::WhisperModelSize;
+use cutcore::ToolPaths;
 use tauri::{AppHandle, Manager};
 
 const WHISPER_BINARY_NAMES: [&str; 2] = ["whisper-cli", "whisper-main"];
@@ -175,6 +176,16 @@ pub fn resolve_whisper(app: &AppHandle) -> Option<PathBuf> {
     }
 
     None
+}
+
+/// Resolves all external media CLI tools (`ffmpeg`, `ffprobe`, `whisper-cli`) into a
+/// [`ToolPaths`] struct for `cutcore` / `leonardo-core`.
+pub fn resolve_tool_paths(app: &AppHandle) -> ToolPaths {
+    ToolPaths {
+        ffmpeg: resolve_ffmpeg(app),
+        ffprobe: resolve_ffprobe(app),
+        whisper_cli: resolve_whisper(app),
+    }
 }
 
 /// Returns `<app_data_dir>/whisper-models`, creating the directory if it does not yet exist.

@@ -1,9 +1,8 @@
 //! Atomic JSON persistence for project files and `.cutcache/` analysis data.
 
-use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -57,8 +56,6 @@ pub const ANALYSIS_DIR_NAME: &str = "analysis";
 
 /// Subdirectory inside `.cutcache/` storing per-clip `ffprobe` metadata cache files.
 pub const PROBE_DIR_NAME: &str = "probe";
-
-static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Returns `<project_dir>/project.json`.
 pub fn project_file_path(project_dir: &Path) -> PathBuf {
@@ -459,49 +456,16 @@ fn sanitize_cache_id(clip_id: &str) -> String {
 /// Writes `bytes` to a unique temporary file in the target's parent directory,
 /// flushes to disk with `sync_all`, and atomically renames over `target`.
 pub(crate) fn atomic_write(target: &Path, bytes: &[u8]) -> Result<()> {
-    let parent = target.parent().ok_or_else(|| {
-        CutError::InvalidInput(format!(
-            "Target path '{}' has no parent directory",
-            target.display()
-        ))
-    })?;
-
-    fs::create_dir_all(parent).map_err(|err| CutError::io(parent, err))?;
-
-    let file_name = target
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("file");
-    let pid = std::process::id();
-    let seq = TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let temp_path = parent.join(format!(".{file_name}.{pid}.{seq}.tmp"));
-
-    let write_result = (|| -> std::io::Result<()> {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp_path)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        Ok(())
-    })();
-
-    if let Err(err) = write_result {
-        let _ = fs::remove_file(&temp_path);
-        return Err(CutError::io(&temp_path, err));
-    }
-
-    if let Err(err) = fs::rename(&temp_path, target) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(CutError::io(target, err));
-    }
-
-    Ok(())
+    leonardo_core::fs_util::atomic_write(target, bytes).map_err(CutError::from)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     use super::*;
+
+    static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
     use crate::models::{
         CameraOffset, Clip, ClipDecision, CutEntry, CutPlan, CutRules, DuckingFallbackMode,
         ExportOptions, GpsCoords, ImportSource, JlCutRules, MediaMetadata, MusicRules, MusicTrack,

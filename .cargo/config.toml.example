@@ -1,0 +1,4 @@
+# Copy this file to `.cargo/config.toml` (gitignored) to develop against a local
+# checkout of `leonardo-core` without waiting for a Git tag push.
+[patch."https://github.com/samstone86/leonardo-core.git"]
+leonardo-core = { path = "../leonardo-core" }

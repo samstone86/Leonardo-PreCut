@@ -13,9 +13,10 @@ use std::path::{Path, PathBuf};
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use quick_xml::Writer;
 
-use super::export::{clip_display_name, write_event, write_fade, write_marker};
+use leonardo_core::fcpxml::export::{clip_display_name, write_event, write_fade, write_marker};
+use leonardo_core::url_codec::path_to_file_url;
+
 use crate::error::{CutError, Result};
-use crate::url_codec::path_to_file_url;
 
 const FCPXML_VERSION: &str = "1.9";
 const FORMAT_ID: &str = "r1";
@@ -266,7 +267,8 @@ fn write_format_resource(writer: &mut Writer<Vec<u8>>) -> Result<()> {
     elem.push_attribute(("width", "1920"));
     elem.push_attribute(("height", "1080"));
     elem.push_attribute(("colorSpace", COLOR_SPACE));
-    write_event(writer, Event::Empty(elem))
+    write_event(writer, Event::Empty(elem))?;
+    Ok(())
 }
 
 fn write_video_asset_resource(
@@ -294,7 +296,8 @@ fn write_video_asset_resource(
     media_rep.push_attribute(("src", src_url));
     write_event(writer, Event::Empty(media_rep))?;
 
-    write_event(writer, Event::End(BytesEnd::new("asset")))
+    write_event(writer, Event::End(BytesEnd::new("asset")))?;
+    Ok(())
 }
 
 fn write_audio_asset_resource(
@@ -319,7 +322,8 @@ fn write_audio_asset_resource(
     media_rep.push_attribute(("src", src_url));
     write_event(writer, Event::Empty(media_rep))?;
 
-    write_event(writer, Event::End(BytesEnd::new("asset")))
+    write_event(writer, Event::End(BytesEnd::new("asset")))?;
+    Ok(())
 }
 
 fn build_spine_video_clip_tag<'a>(
@@ -351,7 +355,8 @@ fn write_spine_video_clip_start(
     duration: &str,
 ) -> Result<()> {
     let clip = build_spine_video_clip_tag(name, asset_ref, offset, start, duration);
-    write_event(writer, Event::Start(clip))
+    write_event(writer, Event::Start(clip))?;
+    Ok(())
 }
 
 fn write_spine_video_clip_empty(
@@ -363,7 +368,8 @@ fn write_spine_video_clip_empty(
     duration: &str,
 ) -> Result<()> {
     let clip = build_spine_video_clip_tag(name, asset_ref, offset, start, duration);
-    write_event(writer, Event::Empty(clip))
+    write_event(writer, Event::Empty(clip))?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -400,7 +406,8 @@ fn write_detached_audio_clip(
     write_fade(writer, "fadeIn", fade_in, None)?;
     write_fade(writer, "fadeOut", fade_out, None)?;
 
-    write_event(writer, Event::End(BytesEnd::new("asset-clip")))
+    write_event(writer, Event::End(BytesEnd::new("asset-clip")))?;
+    Ok(())
 }
 
 fn write_keyframed_music_clip(
@@ -454,7 +461,8 @@ fn write_keyframed_music_clip(
     write_fade(writer, "fadeIn", FADE_1_SEC, None)?;
     write_fade(writer, "fadeOut", FADE_1_SEC, None)?;
 
-    write_event(writer, Event::End(BytesEnd::new("asset-clip")))
+    write_event(writer, Event::End(BytesEnd::new("asset-clip")))?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -489,7 +497,8 @@ fn write_segmented_music_clip(
     write_fade(writer, "fadeIn", fade_in, None)?;
     write_fade(writer, "fadeOut", fade_out, None)?;
 
-    write_event(writer, Event::End(BytesEnd::new("asset-clip")))
+    write_event(writer, Event::End(BytesEnd::new("asset-clip")))?;
+    Ok(())
 }
 
 #[cfg(test)]

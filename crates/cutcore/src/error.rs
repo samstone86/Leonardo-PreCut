@@ -90,6 +90,34 @@ pub enum CutError {
     /// Operation was cooperatively cancelled by the caller.
     #[error("Operation cancelled")]
     Cancelled,
+
+    /// Media processing error propagated from `leonardo-core`.
+    #[error(transparent)]
+    Media(leonardo_core::MediaError),
+}
+
+impl From<leonardo_core::MediaError> for CutError {
+    fn from(err: leonardo_core::MediaError) -> Self {
+        match err {
+            leonardo_core::MediaError::Io { path, source } => Self::Io { path, source },
+            leonardo_core::MediaError::Serialization { context, source } => {
+                Self::Serialization { context, source }
+            }
+            leonardo_core::MediaError::InvalidInput(msg) => Self::InvalidInput(msg),
+            leonardo_core::MediaError::FcpxmlParse(msg) => Self::FcpxmlParse(msg),
+            leonardo_core::MediaError::FcpxmlExport(msg) => Self::FcpxmlExport(msg),
+            leonardo_core::MediaError::InvalidTime(msg) => Self::InvalidTime(msg),
+            leonardo_core::MediaError::InvalidUrl(msg) => Self::InvalidUrl(msg),
+            leonardo_core::MediaError::ProbeFailed { path, reason } => {
+                Self::ProbeFailed { path, reason }
+            }
+            leonardo_core::MediaError::ThumbnailFailed { path, reason } => {
+                Self::ThumbnailFailed { path, reason }
+            }
+            leonardo_core::MediaError::Cancelled => Self::Cancelled,
+            other => Self::Media(other),
+        }
+    }
 }
 
 impl CutError {

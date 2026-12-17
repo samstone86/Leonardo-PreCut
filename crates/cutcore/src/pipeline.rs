@@ -5,7 +5,6 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use rayon::prelude::*;
-use serde::{Deserialize, Serialize};
 
 use crate::analysis::{self, scoring, similarity};
 use crate::error::CutError;
@@ -16,18 +15,7 @@ use crate::thumbnails::{self, DEFAULT_THUMBNAIL_COUNT};
 
 /// Progress update emitted during parallel clip probing, thumbnail generation,
 /// and quality analysis.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProbeProgress {
-    /// Number of clips processed so far.
-    pub done: u64,
-    /// Total number of clips queued for processing.
-    pub total: u64,
-    /// Basename of the clip most recently processed, if any.
-    pub current_file: Option<String>,
-    /// Whether the batch was cancelled.
-    pub cancelled: bool,
-}
+pub use leonardo_core::models::ProbeProgress;
 
 /// Progress update emitted during parallel clip quality analysis.
 pub type AnalysisProgress = ProbeProgress;
@@ -173,7 +161,7 @@ where
                     Ok(paths) => {
                         clip.thumbnails = paths;
                     }
-                    Err(CutError::Cancelled) => {
+                    Err(leonardo_core::MediaError::Cancelled) => {
                         return;
                     }
                     Err(err) => {

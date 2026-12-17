@@ -849,7 +849,8 @@ async fn generate_proxies(
         )
     };
 
-    let (ffmpeg_bin, _ffprobe_bin) = sidecar::resolve_ffmpeg_binaries(&app)?;
+    let (_ffmpeg_bin, _ffprobe_bin) = sidecar::resolve_ffmpeg_binaries(&app)?;
+    let tools = sidecar::resolve_tool_paths(&app);
 
     state.reset_cancel();
     let cancel_flag = Arc::clone(&state.cancel_flag);
@@ -860,7 +861,7 @@ async fn generate_proxies(
             &project_dir,
             &clips,
             &cut_plan,
-            &ffmpeg_bin,
+            &tools,
             &cancel_flag,
             move |progress| emit_proxy_progress(&app_handle, progress),
         )
@@ -1836,7 +1837,9 @@ async fn transcribe_clips(
         );
     };
 
-    let (ffmpeg_bin, _ffprobe_bin) = sidecar::resolve_ffmpeg_binaries(&app)?;
+    let (_ffmpeg_bin, _ffprobe_bin) = sidecar::resolve_ffmpeg_binaries(&app)?;
+    let mut tools = sidecar::resolve_tool_paths(&app);
+    tools.whisper_cli = Some(whisper_bin);
 
     let (project_dir, whisper_rules, clips_to_transcribe) = {
         let guard = state.project.lock().await;
@@ -1916,8 +1919,7 @@ async fn transcribe_clips(
             );
 
             match transcribe_clip_with_whisper(
-                &whisper_bin,
-                &ffmpeg_bin,
+                &tools,
                 &model_path,
                 &project_dir,
                 clip,

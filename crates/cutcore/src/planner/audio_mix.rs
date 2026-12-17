@@ -5,12 +5,14 @@
 //! DaVinci Resolve FCPXML export share identical audio mix data.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-
-use serde::{Deserialize, Serialize};
 
 use crate::models::{Clip, CutEntry, CutPlan, CutRules, MusicRules, MusicTrack, TimelineSettings};
 use crate::planner::trim::effective_source_bounds;
+
+pub use leonardo_core::audio_mix::{
+    plan_music_sequence, AudioMixPlan, DuckMarker, MusicDuckSegment, MusicPlacement,
+    SpeechInterval, VolumeKeyframe,
+};
 
 /// Small floating-point tolerance in seconds for boundary and timestamp comparisons.
 const TIME_EPSILON: f64 = 1e-6;
@@ -26,83 +28,6 @@ const MIN_CLIP_GAIN_DB: f32 = -96.0;
 
 /// Maximum allowed per-clip O-Ton gain adjustment in dB.
 const MAX_CLIP_GAIN_DB: f32 = 24.0;
-
-/// Maximum crossfade ratio relative to the shorter of two adjacent music tracks.
-const CROSSFADE_MAX_RATIO: f64 = 0.45;
-
-/// Single volume automation keyframe along the timeline.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct VolumeKeyframe {
-    /// Timeline timestamp in seconds.
-    pub time_secs: f64,
-    /// Relative volume gain in dB at `time_secs`.
-    pub gain_db: f32,
-}
-
-/// Scheduled placement of a background music track on the timeline.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicPlacement {
-    /// Identifier of the referenced [`MusicTrack`].
-    pub track_id: String,
-    /// Original source file path of the music track.
-    pub source_path: PathBuf,
-    /// Timeline start time in seconds.
-    pub timeline_start_secs: f64,
-    /// Timeline end time in seconds.
-    pub timeline_end_secs: f64,
-    /// Start offset inside the source music file in seconds.
-    pub source_start_secs: f64,
-    /// Played duration of this placement in seconds.
-    pub duration_secs: f64,
-    /// Base track gain in dB copied from the [`MusicTrack`].
-    pub gain_db: f32,
-    /// Fade-in duration in seconds at the start of this placement.
-    pub fade_in_secs: f64,
-    /// Fade-out duration in seconds at the end of this placement.
-    pub fade_out_secs: f64,
-}
-
-/// Contiguous timeline interval with a static ducked or unducked music gain.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MusicDuckSegment {
-    /// Segment start time on the timeline in seconds.
-    pub start_secs: f64,
-    /// Segment end time on the timeline in seconds.
-    pub end_secs: f64,
-    /// Relative ducking gain in dB (`0.0` when unducked, `duck_db` when ducked).
-    pub gain_db: f32,
-    /// Whether music is ducked during this segment.
-    pub is_ducked: bool,
-}
-
-/// Timeline marker indicating the start or end of a music ducking region.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DuckMarker {
-    /// Timeline timestamp in seconds.
-    pub time_secs: f64,
-    /// Human-readable marker label (e.g. `"Ducking Start (-18 dB)"`).
-    pub label: String,
-    /// `true` for ducking start markers, `false` for ducking end markers.
-    pub is_duck_start: bool,
-}
-
-/// Complete music sequencing and speech-aware ducking plan for a [`CutPlan`].
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioMixPlan {
-    /// Sequenced background music placements covering the timeline.
-    pub music_placements: Vec<MusicPlacement>,
-    /// Smooth linear volume automation keyframes for music ducking.
-    pub ducking_keyframes: Vec<VolumeKeyframe>,
-    /// Contiguous segmented ducking intervals for Resolve fallback export.
-    pub ducking_segments: Vec<MusicDuckSegment>,
-    /// Timeline markers annotating ducking start/end points.
-    pub duck_markers: Vec<DuckMarker>,
-}
 
 /// Precomputed immutable audio metadata for a single timeline entry.
 struct EntryAudioInfo {
@@ -217,101 +142,6 @@ pub fn apply_jl_cuts_and_fades(
     }
 }
 
-/// Sequences background music tracks across `[0.0, total_video_duration_secs]`
-/// with clamped crossfades between consecutive tracks and timeline boundary fades.
-pub fn plan_music_sequence(
-    tracks: &[MusicTrack],
-    music_rules: &MusicRules,
-    total_video_duration_secs: f64,
-) -> Vec<MusicPlacement> {
-    if !music_rules.enabled
-        || !total_video_duration_secs.is_finite()
-        || total_video_duration_secs <= 0.0
-    {
-        return Vec::new();
-    }
-
-    let valid_tracks: Vec<&MusicTrack> = tracks
-        .iter()
-        .filter(|t| t.duration_secs.is_finite() && t.duration_secs > 0.0)
-        .collect();
-    if valid_tracks.is_empty() {
-        return Vec::new();
-    }
-
-    let fade_in_rule = sanitize_non_negative(music_rules.fade_in_secs);
-    let fade_out_rule = sanitize_non_negative(music_rules.fade_out_secs);
-    let crossfade_rule = sanitize_non_negative(music_rules.crossfade_secs);
-
-    let mut placements: Vec<MusicPlacement> = Vec::with_capacity(valid_tracks.len());
-    let mut cursor = 0.0_f64;
-
-    for track in valid_tracks {
-        if cursor + TIME_EPSILON >= total_video_duration_secs {
-            break;
-        }
-
-        let track_dur = track.duration_secs;
-        let gain_db = if track.gain_db.is_finite() {
-            track.gain_db
-        } else {
-            0.0
-        };
-
-        if let Some(prev) = placements.last_mut() {
-            let max_cf = prev.duration_secs.min(track_dur) * CROSSFADE_MAX_RATIO;
-            let cf = crossfade_rule.min(max_cf);
-            let start = (cursor - cf).max(0.0);
-            let overlap = (cursor - start).max(0.0);
-            let end = (start + track_dur).min(total_video_duration_secs);
-            let dur = end - start;
-            if dur <= TIME_EPSILON {
-                break;
-            }
-
-            prev.fade_out_secs = overlap.min(prev.duration_secs);
-            placements.push(MusicPlacement {
-                track_id: track.id.clone(),
-                source_path: track.source_path.clone(),
-                timeline_start_secs: start,
-                timeline_end_secs: end,
-                source_start_secs: 0.0,
-                duration_secs: dur,
-                gain_db,
-                fade_in_secs: overlap.min(dur),
-                fade_out_secs: 0.0,
-            });
-            cursor = end;
-        } else {
-            let start = 0.0;
-            let end = track_dur.min(total_video_duration_secs);
-            let dur = end - start;
-            if dur <= TIME_EPSILON {
-                break;
-            }
-
-            placements.push(MusicPlacement {
-                track_id: track.id.clone(),
-                source_path: track.source_path.clone(),
-                timeline_start_secs: start,
-                timeline_end_secs: end,
-                source_start_secs: 0.0,
-                duration_secs: dur,
-                gain_db,
-                fade_in_secs: fade_in_rule.min(dur),
-                fade_out_secs: 0.0,
-            });
-            cursor = end;
-        }
-    }
-
-    if let Some(last) = placements.last_mut() {
-        last.fade_out_secs = fade_out_rule.min(last.duration_secs);
-    }
-
-    placements
-}
-
 /// Computes the complete [`AudioMixPlan`] (music placements, ducking keyframes,
 /// segmented ducking fallback, and German ducking markers) for `plan`.
 pub fn compute_audio_mix_plan(
@@ -321,42 +151,13 @@ pub fn compute_audio_mix_plan(
     music_rules: &MusicRules,
 ) -> AudioMixPlan {
     let total_duration = plan.total_duration.to_seconds();
-    if !music_rules.enabled || !total_duration.is_finite() || total_duration <= 0.0 {
-        return AudioMixPlan::default();
-    }
-
-    let music_placements = plan_music_sequence(music_tracks, music_rules, total_duration);
-    if !music_rules.ducking_enabled {
-        return AudioMixPlan {
-            music_placements,
-            ducking_keyframes: Vec::new(),
-            ducking_segments: Vec::new(),
-            duck_markers: Vec::new(),
-        };
-    }
-
     let raw_speech = collect_timeline_speech_intervals(plan, clips);
-    let duck_regions = expand_and_merge_intervals(&raw_speech, music_rules, total_duration);
-    let duck_db = if music_rules.duck_db.is_finite() {
-        music_rules
-            .duck_db
-            .clamp(MIN_CLIP_GAIN_DB, MAX_CLIP_GAIN_DB)
-    } else {
-        -18.0
-    };
-
-    let ducking_segments = build_ducking_segments(&duck_regions, total_duration, duck_db);
-    let ramp_secs = sanitize_non_negative(music_rules.duck_ramp_secs);
-    let ducking_keyframes =
-        build_ducking_keyframes(&duck_regions, total_duration, duck_db, ramp_secs);
-    let duck_markers = build_duck_markers(&duck_regions, duck_db);
-
-    AudioMixPlan {
-        music_placements,
-        ducking_keyframes,
-        ducking_segments,
-        duck_markers,
-    }
+    leonardo_core::audio_mix::compute_audio_mix(
+        &raw_speech,
+        music_tracks,
+        music_rules,
+        total_duration,
+    )
 }
 
 /// Inspects a single [`CutEntry`] and its backing [`Clip`] to derive frame-accurate
@@ -451,11 +252,11 @@ fn inspect_entry_audio(entry: &CutEntry, clip: Option<&Clip>, fps: f64) -> Entry
     }
 }
 
-/// Collects raw timeline-space speech intervals `(start_secs, end_secs)` from `plan.entries`.
-fn collect_timeline_speech_intervals(plan: &CutPlan, clips: &[Clip]) -> Vec<(f64, f64)> {
+/// Collects raw timeline-space speech intervals from `plan.entries`.
+fn collect_timeline_speech_intervals(plan: &CutPlan, clips: &[Clip]) -> Vec<SpeechInterval> {
     let clip_map: HashMap<&str, &Clip> = clips.iter().map(|c| (c.id.as_str(), c)).collect();
 
-    let mut intervals: Vec<(f64, f64)> = Vec::new();
+    let mut intervals: Vec<SpeechInterval> = Vec::new();
 
     for entry in &plan.entries {
         let tl_start = entry.timeline_offset.to_seconds().max(0.0);
@@ -484,229 +285,17 @@ fn collect_timeline_speech_intervals(plan: &CutPlan, clips: &[Clip]) -> Vec<(f64
                 }
                 let mapped_start = tl_start + (clamped_start - in_secs);
                 let mapped_end = tl_start + (clamped_end - in_secs);
-                intervals.push((mapped_start, mapped_end));
+                intervals.push(SpeechInterval::new(mapped_start, mapped_end));
                 found_window = true;
             }
         }
 
         if !found_window && entry.speech_protected {
-            intervals.push((tl_start, tl_start + dur));
+            intervals.push(SpeechInterval::new(tl_start, tl_start + dur));
         }
     }
 
     intervals
-}
-
-/// Expands raw speech intervals by lead-in / hold-out, clamps to `[0.0, total_duration]`,
-/// sorts, and bridges gaps `<= gap_bridge_secs`.
-fn expand_and_merge_intervals(
-    raw: &[(f64, f64)],
-    music_rules: &MusicRules,
-    total_duration: f64,
-) -> Vec<(f64, f64)> {
-    if raw.is_empty() {
-        return Vec::new();
-    }
-
-    let lead_in = sanitize_non_negative(music_rules.duck_lead_in_secs);
-    let hold_out = sanitize_non_negative(music_rules.duck_hold_out_secs);
-    let gap_bridge = sanitize_non_negative(music_rules.gap_bridge_secs);
-
-    let mut expanded: Vec<(f64, f64)> = raw
-        .iter()
-        .filter_map(|&(start, end)| {
-            let s = (start - lead_in).clamp(0.0, total_duration);
-            let e = (end + hold_out).clamp(0.0, total_duration);
-            if e > s + TIME_EPSILON {
-                Some((s, e))
-            } else {
-                None
-            }
-        })
-        .collect();
-
-    expanded.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-
-    let mut merged: Vec<(f64, f64)> = Vec::with_capacity(expanded.len());
-    for (start, end) in expanded {
-        if let Some(last) = merged.last_mut() {
-            if start <= last.1 + gap_bridge + TIME_EPSILON {
-                last.1 = last.1.max(end);
-                continue;
-            }
-        }
-        merged.push((start, end));
-    }
-
-    merged
-}
-
-/// Builds contiguous [`MusicDuckSegment`] intervals covering `[0.0, total_duration]`.
-fn build_ducking_segments(
-    duck_regions: &[(f64, f64)],
-    total_duration: f64,
-    duck_db: f32,
-) -> Vec<MusicDuckSegment> {
-    let mut segments: Vec<MusicDuckSegment> = Vec::new();
-    let mut cursor = 0.0_f64;
-
-    for &(start, end) in duck_regions {
-        if start > cursor + TIME_EPSILON {
-            segments.push(MusicDuckSegment {
-                start_secs: cursor,
-                end_secs: start,
-                gain_db: 0.0,
-                is_ducked: false,
-            });
-        }
-        segments.push(MusicDuckSegment {
-            start_secs: start,
-            end_secs: end,
-            gain_db: duck_db,
-            is_ducked: true,
-        });
-        cursor = end;
-    }
-
-    if cursor + TIME_EPSILON < total_duration {
-        segments.push(MusicDuckSegment {
-            start_secs: cursor,
-            end_secs: total_duration,
-            gain_db: 0.0,
-            is_ducked: false,
-        });
-    }
-
-    segments
-}
-
-/// Builds sorted, deduplicated [`VolumeKeyframe`] points with smooth linear ramps.
-fn build_ducking_keyframes(
-    duck_regions: &[(f64, f64)],
-    total_duration: f64,
-    duck_db: f32,
-    ramp_secs: f64,
-) -> Vec<VolumeKeyframe> {
-    if duck_regions.is_empty() {
-        return vec![
-            VolumeKeyframe {
-                time_secs: 0.0,
-                gain_db: 0.0,
-            },
-            VolumeKeyframe {
-                time_secs: total_duration,
-                gain_db: 0.0,
-            },
-        ];
-    }
-
-    let mut raw: Vec<VolumeKeyframe> = Vec::with_capacity(duck_regions.len() * 4 + 2);
-
-    if duck_regions[0].0 > TIME_EPSILON {
-        raw.push(VolumeKeyframe {
-            time_secs: 0.0,
-            gain_db: 0.0,
-        });
-    }
-
-    for &(start, end) in duck_regions {
-        let region_dur = (end - start).max(0.0);
-        let has_start_ramp = start > TIME_EPSILON;
-        let has_end_ramp = end + TIME_EPSILON < total_duration;
-        let max_ramp = if has_start_ramp && has_end_ramp {
-            region_dur * 0.5
-        } else {
-            region_dur
-        };
-        let eff_ramp = ramp_secs.min(max_ramp);
-
-        if has_start_ramp && eff_ramp > TIME_EPSILON {
-            raw.push(VolumeKeyframe {
-                time_secs: start,
-                gain_db: 0.0,
-            });
-            raw.push(VolumeKeyframe {
-                time_secs: start + eff_ramp,
-                gain_db: duck_db,
-            });
-        } else {
-            raw.push(VolumeKeyframe {
-                time_secs: start,
-                gain_db: duck_db,
-            });
-        }
-
-        if has_end_ramp && eff_ramp > TIME_EPSILON {
-            raw.push(VolumeKeyframe {
-                time_secs: end - eff_ramp,
-                gain_db: duck_db,
-            });
-            raw.push(VolumeKeyframe {
-                time_secs: end,
-                gain_db: 0.0,
-            });
-        } else {
-            raw.push(VolumeKeyframe {
-                time_secs: end,
-                gain_db: duck_db,
-            });
-        }
-    }
-
-    if let Some(&(_, last_end)) = duck_regions.last() {
-        if last_end + TIME_EPSILON < total_duration {
-            raw.push(VolumeKeyframe {
-                time_secs: total_duration,
-                gain_db: 0.0,
-            });
-        }
-    }
-
-    raw.sort_by(|a, b| a.time_secs.total_cmp(&b.time_secs));
-
-    let mut deduped: Vec<VolumeKeyframe> = Vec::with_capacity(raw.len());
-    for kf in raw {
-        if let Some(prev) = deduped.last_mut() {
-            if (kf.time_secs - prev.time_secs).abs() <= TIME_EPSILON {
-                prev.gain_db = kf.gain_db;
-                continue;
-            }
-        }
-        deduped.push(kf);
-    }
-
-    deduped
-}
-
-/// Builds German [`DuckMarker`] annotations at the start and end of each duck region.
-fn build_duck_markers(duck_regions: &[(f64, f64)], duck_db: f32) -> Vec<DuckMarker> {
-    let start_label = format!("Ducking Start ({})", format_db_label(duck_db));
-    let end_label = "Ducking Ende (0 dB)".to_string();
-
-    let mut markers: Vec<DuckMarker> = Vec::with_capacity(duck_regions.len() * 2);
-    for &(start, end) in duck_regions {
-        markers.push(DuckMarker {
-            time_secs: start,
-            label: start_label.clone(),
-            is_duck_start: true,
-        });
-        markers.push(DuckMarker {
-            time_secs: end,
-            label: end_label.clone(),
-            is_duck_start: false,
-        });
-    }
-    markers
-}
-
-/// Formats a dB gain value concisely (e.g. `"-18 dB"` or `"-12.5 dB"`).
-fn format_db_label(db: f32) -> String {
-    let rounded = (db * 10.0).round() / 10.0;
-    if (rounded - rounded.round()).abs() < 1e-4 {
-        format!("{} dB", rounded.round() as i32)
-    } else {
-        format!("{rounded:.1} dB")
-    }
 }
 
 /// Converts a non-negative duration in seconds to rounded `u32` frames.
@@ -739,18 +328,10 @@ fn seconds_to_frames_floor(secs: f64, fps: f64) -> u32 {
     }
 }
 
-/// Returns `value` clamped to `>= 0.0`, or `0.0` if non-finite.
-fn sanitize_non_negative(value: f64) -> f64 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::path::PathBuf;
 
     use chrono::Utc;
 
