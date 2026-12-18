@@ -7,12 +7,10 @@
 pub mod sidecar;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use cutcore::analysis::evaluate_clip_decision;
 use cutcore::camera_sync::{normalize_camera_key, summarize_cameras, CameraGroupSummary};
@@ -123,9 +121,6 @@ struct CustomLocaleFile {
     file_name: String,
     content: String,
 }
-
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Emits a [`JobProgressEvent`] to all frontend listeners without panicking.
 pub fn emit_job_progress(app: &AppHandle, event: &JobProgressEvent) {
@@ -1680,16 +1675,15 @@ async fn get_whisper_status(app: AppHandle) -> Result<WhisperStatus, String> {
     build_whisper_status(&app)
 }
 
-/// Downloads a Whisper GGML model file via `curl` into `<app_data_dir>/whisper-models`.
+/// Downloads a Whisper GGML model file via `cutcore::whisper_setup` into
+/// `<app_data_dir>/whisper-models`.
 #[tauri::command]
 async fn download_whisper_model(
     model: WhisperModelSize,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<WhisperStatus, String> {
-    let target_path = sidecar::whisper_model_path(&app, model)?;
-    let tmp_path = target_path.with_extension("bin.part");
-    let url = model.download_url();
+    let models_dir = sidecar::whisper_models_dir(&app)?;
     let file_name = model.file_name().to_string();
 
     state.reset_cancel();
@@ -1701,117 +1695,61 @@ async fn download_whisper_model(
         &JobProgressEvent {
             job_type: "whisper-model".to_string(),
             done: 0,
-            total: 1,
+            total: 100,
             current_file: Some(file_name.clone()),
             cancelled: false,
         },
     );
 
     tokio::task::spawn_blocking(move || -> Result<(), String> {
-        let _ = std::fs::remove_file(&tmp_path);
+        let progress_file = file_name.clone();
+        let progress_app = app_handle.clone();
 
-        let mut cmd = Command::new("curl");
-        cmd.args(["-fL", "--retry", "2", "-o"])
-            .arg(&tmp_path)
-            .arg(url)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped());
+        let result = cutcore::whisper_setup::download_whisper_model_with_progress(
+            model,
+            &models_dir,
+            false,
+            &cancel_flag,
+            move |progress| {
+                let done = progress.percent.round().clamp(0.0, 100.0) as u64;
+                emit_job_progress(
+                    &progress_app,
+                    &JobProgressEvent {
+                        job_type: "whisper-model".to_string(),
+                        done,
+                        total: 100,
+                        current_file: Some(progress_file.clone()),
+                        cancelled: false,
+                    },
+                );
+            },
+        )
+        .map_err(CutError::from);
 
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
-
-        let mut child = cmd.spawn().map_err(|err| {
-            error!(error = %err, "Failed to spawn curl for Whisper model download");
-            format!("Whisper-Modell konnte nicht heruntergeladen werden (curl): {err}")
-        })?;
-
-        let status = loop {
-            if cancel_flag.load(Ordering::SeqCst) {
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = std::fs::remove_file(&tmp_path);
+        match result {
+            Ok(_) => Ok(()),
+            Err(CutError::Cancelled) => {
                 emit_job_progress(
                     &app_handle,
                     &JobProgressEvent {
                         job_type: "whisper-model".to_string(),
                         done: 0,
-                        total: 1,
-                        current_file: Some(file_name.clone()),
+                        total: 100,
+                        current_file: Some(file_name),
                         cancelled: true,
                     },
                 );
-                return Err("Download des Whisper-Modells wurde abgebrochen.".to_string());
+                Err("Download des Whisper-Modells wurde abgebrochen.".to_string())
             }
-
-            match child.try_wait() {
-                Ok(Some(exit_status)) => break exit_status,
-                Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-                Err(err) => {
-                    let _ = child.kill();
-                    let _ = std::fs::remove_file(&tmp_path);
-                    return Err(format!(
-                        "Fehler beim Überwachen des Modell-Downloads: {err}"
-                    ));
-                }
+            Err(err) => {
+                error!(
+                    error = %err,
+                    ?model,
+                    "Failed to download Whisper GGML model"
+                );
+                Err(format!("Download von '{file_name}' fehlgeschlagen: {err}"))
             }
-        };
-
-        if !status.success() {
-            let mut stderr_buf = String::new();
-            if let Some(mut stderr) = child.stderr.take() {
-                let _ = stderr.read_to_string(&mut stderr_buf);
-            }
-            let _ = std::fs::remove_file(&tmp_path);
-            let detail = stderr_buf.trim();
-            if detail.is_empty() {
-                return Err(format!(
-                    "Download von '{file_name}' fehlgeschlagen (Exit-Code: {status})."
-                ));
-            }
-            return Err(format!(
-                "Download von '{file_name}' fehlgeschlagen: {detail}"
-            ));
         }
-
-        let file_size = std::fs::metadata(&tmp_path)
-            .map(|meta| if meta.is_file() { meta.len() } else { 0 })
-            .unwrap_or(0);
-        if file_size == 0 {
-            let _ = std::fs::remove_file(&tmp_path);
-            return Err(format!(
-                "Heruntergeladene Modelldatei '{file_name}' ist leer oder ungültig."
-            ));
-        }
-
-        if target_path.exists() {
-            let _ = std::fs::remove_file(&target_path);
-        }
-        std::fs::rename(&tmp_path, &target_path).map_err(|err| {
-            let _ = std::fs::remove_file(&tmp_path);
-            error!(
-                error = %err,
-                target = %target_path.display(),
-                "Failed to move downloaded Whisper model into place"
-            );
-            format!("Whisper-Modell konnte nicht gespeichert werden: {err}")
-        })?;
-
-        emit_job_progress(
-            &app_handle,
-            &JobProgressEvent {
-                job_type: "whisper-model".to_string(),
-                done: 1,
-                total: 1,
-                current_file: Some(file_name),
-                cancelled: false,
-            },
-        );
-
-        Ok(())
     })
     .await
     .map_err(|err| {

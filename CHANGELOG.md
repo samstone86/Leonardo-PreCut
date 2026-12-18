@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.39] - 2026-12-18
+
+### Added
+- Bundle prebuilt static `whisper-cli` sidecar in Tauri 2 (`src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json`) with SHA-256 verified fetcher script (`scripts/fetch-whisper-sidecar.mjs`, `npm run fetch:whisper`) and CI integration (`.github/workflows/ci.yml`)
+
+### Changed
+- Upgrade `leonardo-core` to `v0.2.0` (re-exporting `cutcore::whisper_setup`), unify `whisper-cli` and GGML model discovery across PreCut and StoryForge shared directories, and replace the manual `curl` downloader in `download_whisper_model` with `cutcore::whisper_setup::download_whisper_model_with_progress`
+
 ## [Unreleased]
 
 ### Added
